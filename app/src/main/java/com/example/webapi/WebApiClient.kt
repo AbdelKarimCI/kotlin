@@ -9,6 +9,8 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 
+typealias JsonString = String
+
 data class ClientDto(var identifiant: String?, var nom: String?, var email: String?)
 
 class ApiException(message: String, val statusCode: Int) : Exception(message)
@@ -17,64 +19,51 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
 
     fun listClients(): List<ClientDto> {
         val response = request("GET", "api/clients", null)
-        if (response.isEmpty()) {
+        if (response.isBlank()) {
             return emptyList()
         }
         val array = JSONArray(response)
-        val clients = ArrayList<ClientDto>()
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i)
-            if (item != null) {
-                clients.add(toClient(item))
-            }
+        val clients = mutableListOf<ClientDto>()
+        for (index in 0 until array.length()) {
+            array.optJSONObject(index)?.let { clients += toClient(it) }
         }
         return clients
     }
 
     fun getClient(identifiant: String): ClientDto {
         val response = request("GET", "api/clients/$identifiant", null)
-        if (response.isEmpty()) {
+        if (response.isBlank()) {
             throw ApiException("Client introuvable", 404)
         }
         return toClient(JSONObject(response))
     }
 
     fun createClient(dto: ClientDto): ClientDto {
-        val payload = JSONObject()
-        dto.identifiant?.let { payload.put("Identifiant", it) }
-        dto.nom?.let { payload.put("Nom", it) }
-        dto.email?.let { payload.put("Email", it) }
+        val payload = dto.toJson()
         val response = request("POST", "api/clients", payload)
-        return if (response.isEmpty()) dto else toClient(JSONObject(response))
+        return response.toClientOr(dto)
     }
 
     fun updateClient(identifiant: String, dto: ClientDto): ClientDto {
-        val payload = JSONObject()
-        payload.put("Identifiant", identifiant)
-        dto.nom?.let { payload.put("Nom", it) }
-        dto.email?.let { payload.put("Email", it) }
+        val payload = dto.copy(identifiant = identifiant).toJson()
         val response = request("PUT", "api/clients/$identifiant", payload)
-        return if (response.isEmpty()) dto else toClient(JSONObject(response))
+        return response.toClientOr(dto)
     }
 
     fun deleteClient(identifiant: String) {
         request("DELETE", "api/clients/$identifiant", null)
     }
 
-    private fun request(method: String, relativePath: String, body: JSONObject?): String {
+    private fun request(method: String, relativePath: String, body: JSONObject?): JsonString {
         val connection = openConnection(relativePath)
-        try {
+        return try {
             connection.requestMethod = method
-            if (body != null) {
-                val serialized = body.toString()
+            body?.let { json ->
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
-                val writer = OutputStreamWriter(connection.outputStream, "UTF-8")
-                try {
-                    writer.write(serialized)
+                OutputStreamWriter(connection.outputStream, "UTF-8").use { writer ->
+                    writer.write(json.toString())
                     writer.flush()
-                } finally {
-                    writer.close()
                 }
             }
 
@@ -82,27 +71,36 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = readStream(stream)
             if (status !in 200..299) {
-                val message = if (response.isEmpty()) "HTTP $status" else response
+                val message = response.takeUnless { it.isBlank() } ?: "HTTP $status"
                 throw ApiException(message, status)
             }
-            return response
+            response
         } finally {
             connection.disconnect()
         }
     }
 
+    private fun ClientDto.toJson(): JSONObject = JSONObject().apply {
+        identifiant?.let { put("Identifiant", it) }
+        nom?.let { put("Nom", it) }
+        email?.let { put("Email", it) }
+    }
+
+    private fun JsonString.toClientOr(fallback: ClientDto): ClientDto =
+        takeUnless { it.isBlank() }?.let { toClient(JSONObject(it)) } ?: fallback
+
     private fun openConnection(relativePath: String): HttpURLConnection {
-        val trimmedBase = if (baseUrl.endsWith("/")) baseUrl.substring(0, baseUrl.length - 1) else baseUrl
-        val normalizedPath = if (relativePath.startsWith("/")) relativePath.substring(1) else relativePath
+        val trimmedBase = baseUrl.trimEnd('/')
+        val normalizedPath = relativePath.trimStart('/')
         val url = URL("$trimmedBase/$normalizedPath")
-        val connection = url.openConnection() as HttpURLConnection
-        connection.connectTimeout = 10000
-        connection.readTimeout = 10000
-        connection.setRequestProperty("Accept", "application/json")
-        if (!bearerToken.isNullOrEmpty()) {
-            connection.setRequestProperty("Authorization", "Bearer $bearerToken")
+        return (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10000
+            readTimeout = 10000
+            setRequestProperty("Accept", "application/json")
+            bearerToken?.takeIf { it.isNotBlank() }?.let {
+                setRequestProperty("Authorization", "Bearer $it")
+            }
         }
-        return connection
     }
 
     private fun readStream(stream: InputStream?): String {
@@ -110,24 +108,18 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
             return ""
         }
         val builder = StringBuilder()
-        val reader = BufferedReader(InputStreamReader(stream, "UTF-8"))
-        try {
-            var line = reader.readLine()
-            while (line != null) {
+        BufferedReader(InputStreamReader(stream, "UTF-8")).use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
                 builder.append(line)
-                line = reader.readLine()
             }
-        } finally {
-            reader.close()
         }
         return builder.toString()
     }
 
-    private fun toClient(json: JSONObject): ClientDto {
-        return ClientDto(
-            json.optString("Identifiant", null),
-            json.optString("Nom", null),
-            json.optString("Email", null)
-        )
-    }
+    private fun toClient(json: JSONObject): ClientDto = ClientDto(
+        json.optString("Identifiant", null),
+        json.optString("Nom", null),
+        json.optString("Email", null)
+    )
 }

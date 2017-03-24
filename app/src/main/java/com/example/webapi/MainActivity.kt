@@ -1,12 +1,14 @@
 package com.example.webapi
 
-import android.os.AsyncTask
 import android.os.Bundle
 import android.support.v7.app.AppCompatActivity
 import android.view.View
 import android.widget.*
-
-data class TaskResult<T>(val data: T? = null, val error: String? = null)
+import kotlinx.coroutines.experimental.CommonPool
+import kotlinx.coroutines.experimental.Job
+import kotlinx.coroutines.experimental.android.UI
+import kotlinx.coroutines.experimental.async
+import kotlinx.coroutines.experimental.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -23,8 +25,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loadingIndicator: ProgressBar
     private lateinit var clientsList: ListView
 
-    private val clients = ArrayList<ClientDto>()
-    private val clientLabels = ArrayList<String>()
+    private val clients = mutableListOf<ClientDto>()
+    private val clientLabels = mutableListOf<String>()
+    private val activeJobs = mutableListOf<Job>()
     private lateinit var adapter: ArrayAdapter<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,11 +54,10 @@ class MainActivity : AppCompatActivity() {
         clientsList.adapter = adapter
 
         clientsList.setOnItemClickListener { _, _, position, _ ->
-            if (position >= 0 && position < clients.size) {
-                val dto = clients[position]
-                identifiantInput.setText(dto.identifiant ?: "")
-                nomInput.setText(dto.nom ?: "")
-                emailInput.setText(dto.email ?: "")
+            clients.getOrNull(position)?.let { dto ->
+                identifiantInput.setText(dto.identifiant.orEmpty())
+                nomInput.setText(dto.nom.orEmpty())
+                emailInput.setText(dto.email.orEmpty())
             }
         }
 
@@ -65,14 +67,23 @@ class MainActivity : AppCompatActivity() {
         deleteButton.setOnClickListener { deleteClient() }
     }
 
+    override fun onDestroy() {
+        activeJobs.forEach { it.cancel() }
+        activeJobs.clear()
+        super.onDestroy()
+    }
+
     private fun refreshClients() {
         val service = createService() ?: return
-        runTask(showLoading = true, action = { service.listClients() }) { data ->
-            clients.clear()
-            clients.addAll(data)
-            clientLabels.clear()
-            for (dto in data) {
-                clientLabels.add(formatClient(dto))
+        launchRequest {
+            val data = async(CommonPool) { service.listClients() }.await()
+            clients.apply {
+                clear()
+                addAll(data)
+            }
+            clientLabels.apply {
+                clear()
+                addAll(data.map(::formatClient))
             }
             adapter.notifyDataSetChanged()
             clearStatus()
@@ -90,9 +101,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        runTask(showLoading = true, action = {
-            service.createClient(ClientDto(identifiant, nom, email))
-        }) {
+        launchRequest {
+            async(CommonPool) {
+                service.createClient(ClientDto(identifiant, nom, email))
+            }.await()
+            clearStatus()
             Toast.makeText(this, "Client cree.", Toast.LENGTH_SHORT).show()
             refreshClients()
         }
@@ -109,9 +122,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        runTask(showLoading = true, action = {
-            service.updateClient(identifiant, ClientDto(identifiant, nom, email))
-        }) {
+        launchRequest {
+            async(CommonPool) {
+                service.updateClient(identifiant, ClientDto(identifiant, nom, email))
+            }.await()
+            clearStatus()
             Toast.makeText(this, "Client mis a jour.", Toast.LENGTH_SHORT).show()
             refreshClients()
         }
@@ -126,12 +141,31 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        runTask(showLoading = true, action = {
-            service.deleteClient(identifiant)
-        }) {
+        launchRequest {
+            async(CommonPool) {
+                service.deleteClient(identifiant)
+            }.await()
+            clearStatus()
             Toast.makeText(this, "Client supprime.", Toast.LENGTH_SHORT).show()
             refreshClients()
         }
+    }
+
+    private fun launchRequest(block: suspend () -> Unit) {
+        val job = launch(UI) {
+            startLoading()
+            try {
+                block()
+            } catch (ex: ApiException) {
+                showError("Erreur ${ex.statusCode} : ${ex.message}")
+            } catch (ex: Exception) {
+                showError(ex.message ?: "Erreur inconnue")
+            } finally {
+                setLoading(false)
+            }
+        }
+        activeJobs += job
+        job.invokeOnCompletion { activeJobs.remove(job) }
     }
 
     private fun createService(): WebApiClient? {
@@ -141,14 +175,12 @@ class MainActivity : AppCompatActivity() {
             return null
         }
         val token = tokenInput.text.toString().trim()
-        return WebApiClient(baseUrl, if (token.isEmpty()) null else token)
+        return WebApiClient(baseUrl, token.takeIf { it.isNotEmpty() })
     }
 
     private fun formatClient(dto: ClientDto): String {
-        val identifiant = dto.identifiant ?: "(sans identifiant)"
-        val nom = dto.nom ?: "(sans nom)"
-        val email = dto.email ?: "(sans email)"
-        return "$identifiant | $nom | $email"
+        val (identifiant, nom, email) = dto
+        return "${identifiant ?: "(sans identifiant)"} | ${nom ?: "(sans nom)"} | ${email ?: "(sans email)"}"
     }
 
     private fun showError(message: String) {
@@ -161,46 +193,19 @@ class MainActivity : AppCompatActivity() {
         statusText.visibility = View.GONE
     }
 
-    private fun setLoading(isLoading: Boolean) {
-        loadingIndicator.visibility = if (isLoading) View.VISIBLE else View.GONE
-        refreshButton.isEnabled = !isLoading
-        createButton.isEnabled = !isLoading
-        updateButton.isEnabled = !isLoading
-        deleteButton.isEnabled = !isLoading
+    private fun startLoading() {
+        clearStatus()
+        statusText.text = getString(R.string.loading)
+        statusText.visibility = View.VISIBLE
+        setLoading(true)
     }
 
-    private fun <T> runTask(showLoading: Boolean, action: () -> T, onSuccess: (T) -> Unit) {
-        object : AsyncTask<Void, Void, TaskResult<T>>() {
-            override fun onPreExecute() {
-                if (showLoading) {
-                    clearStatus()
-                    setLoading(true)
-                    statusText.text = getString(R.string.loading)
-                    statusText.visibility = View.VISIBLE
-                }
-            }
-
-            override fun doInBackground(vararg params: Void?): TaskResult<T> {
-                return try {
-                    TaskResult(data = action.invoke())
-                } catch (ex: ApiException) {
-                    TaskResult(error = "Erreur ${ex.statusCode} : ${ex.message}")
-                } catch (ex: Exception) {
-                    TaskResult(error = ex.message ?: "Erreur inconnue")
-                }
-            }
-
-            override fun onPostExecute(result: TaskResult<T>) {
-                if (showLoading) {
-                    setLoading(false)
-                }
-                if (result.error != null) {
-                    showError(result.error)
-                } else if (result.data != null) {
-                    clearStatus()
-                    onSuccess.invoke(result.data)
-                }
-            }
-        }.execute()
+    private fun setLoading(isLoading: Boolean) {
+        loadingIndicator.visibility = if (isLoading) View.VISIBLE else View.GONE
+        val enable = !isLoading
+        refreshButton.isEnabled = enable
+        createButton.isEnabled = enable
+        updateButton.isEnabled = enable
+        deleteButton.isEnabled = enable
     }
 }
