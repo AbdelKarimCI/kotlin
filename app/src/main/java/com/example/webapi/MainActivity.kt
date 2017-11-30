@@ -4,8 +4,8 @@ import android.os.Bundle
 import android.support.v7.app.AppCompatActivity
 import android.view.View
 import android.widget.*
-import kotlinx.coroutines.experimental.CommonPool
 import kotlinx.coroutines.experimental.Job
+import kotlinx.coroutines.experimental.Dispatchers
 import kotlinx.coroutines.experimental.android.UI
 import kotlinx.coroutines.experimental.async
 import kotlinx.coroutines.experimental.launch
@@ -76,7 +76,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshClients() {
         val service = createService() ?: return
         launchRequest {
-            val data = async(CommonPool) { service.listClients() }.await()
+            val data = async(Dispatchers.Default) { service.listClients() }.await()
             clients.apply {
                 clear()
                 addAll(data)
@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         launchRequest {
-            async(CommonPool) {
+            async(Dispatchers.Default) {
                 service.createClient(ClientDto(identifiant, nom, email))
             }.await()
             clearStatus()
@@ -123,7 +123,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         launchRequest {
-            async(CommonPool) {
+            async(Dispatchers.Default) {
                 service.updateClient(identifiant, ClientDto(identifiant, nom, email))
             }.await()
             clearStatus()
@@ -142,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         launchRequest {
-            async(CommonPool) {
+            async(Dispatchers.Default) {
                 service.deleteClient(identifiant)
             }.await()
             clearStatus()

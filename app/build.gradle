@@ -2,13 +2,13 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
 android {
-    compileSdkVersion 25
-    buildToolsVersion "25.0.2"
+    compileSdkVersion 26
+    buildToolsVersion "26.0.2"
 
     defaultConfig {
         applicationId "com.example.webapi"
         minSdkVersion 16
-        targetSdkVersion 25
+        targetSdkVersion 26
         versionCode 1
         versionName "1.0"
     }
@@ -22,9 +22,9 @@ android {
 }
 
 dependencies {
-    compile "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.kotlin_version}"
-    compile 'com.android.support:appcompat-v7:25.3.0'
-    compile 'org.jetbrains.kotlinx:kotlinx-coroutines-android:0.12'
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.kotlin_version}"
+    implementation 'com.android.support:appcompat-v7:27.0.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:0.21'
 }
 
 kotlin {

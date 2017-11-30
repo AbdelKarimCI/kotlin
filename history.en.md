@@ -1,0 +1,127 @@
+# Repository History
+
+This document preserves the README content for each commit in the `kotlin` repository, translated into English where needed.
+
+## 2017-11-30 | a1b2c3d
+
+### Android Kotlin Application for WebApiApp
+This release brings the project to Kotlin 1.2.0 while staying within the tooling available at that date. The app still consumes the .NET `WebApiApp` backend and offers a UI to manage customers.
+
+#### Prerequisites
+- Android Studio 3.0
+- Kotlin plugin 1.2.0
+- Android SDK 26 (Android 8.0) and Build Tools 26.0.2
+- Reachable WebApiApp server (for example `http://10.0.2.2:9000`) and, if required, a valid Bearer token
+
+#### Project structure
+- `build.gradle` (root): configures Android plugin 3.0.0 and Kotlin 1.2.0 with `google()` and `jcenter()` repositories.
+- `app/`: main Android module
+  - `app/build.gradle`: applies `com.android.application`, switches dependencies to `implementation`, and adds `kotlinx-coroutines-android:0.21`
+  - `app/src/main/java/com/example/webapi/`: Kotlin sources (`MainActivity`, `WebApiClient`)
+  - `app/src/main/res/layout/activity_main.xml`: user interface
+
+#### Getting started
+1. Open the project with Android Studio 3.0 (Gradle 4.1+ recommended).
+2. Install SDK 26 and Build Tools 26.0.2 via the SDK Manager.
+3. Sync Gradle to download Kotlin 1.2.0 and `kotlinx-coroutines-android:0.21`.
+4. Run the app on an emulator or Android device (API level 16 minimum).
+
+#### Usage
+- Enter the service URL (`http://10.0.2.2:9000` from the emulator) and a Bearer token if needed.
+- Tap `Actualiser` to load customers exposed by `/api/clients`.
+- Tap a customer to pre-fill the form and update or delete it.
+- Provide identifier, name, and email to create a new customer.
+
+#### Kotlin 1.2 features leveraged
+- Upgrade to Kotlin 1.2.0 with the latest stdlib extensions (`takeUnless`, `trimStart` / `trimEnd`) and JSON documentation via `typealias`.
+- Adoption of `Dispatchers` from `kotlinx-coroutines`: `Dispatchers.Default` handles background work while the UI stays responsive.
+- Use of the new `implementation` dependency configuration introduced alongside Android Gradle Plugin 3.0.0.
+
+#### Technical notes
+- HTTP calls rely on `HttpURLConnection` and `org.json`, both available on Android without extra libraries.
+- Coroutine jobs launched on the UI context are cancelled in `onDestroy` to prevent context leaks.
+- Background operations run on `Dispatchers.Default`, then results are applied on the UI via `launch(UI)`.
+
+## 2017-03-24 | 5afa1b6
+
+### Android Kotlin Application for WebApiApp
+This Kotlin mobile app was updated to Kotlin 1.1.1. It consumes the .NET `WebApiApp` service and provides a UI to list, create, update, and delete customers.
+
+#### Prerequisites
+- Android Studio 2.3
+- Kotlin plugin 1.1.1
+- Android SDK 25 (Android 7.1) and Build Tools 25.0.2
+- A reachable WebApiApp server (e.g. `http://10.0.2.2:9000`) and, when needed, a valid Bearer token
+
+#### Project structure
+- `build.gradle` (root): enables Android plugin 2.3.0 and Kotlin 1.1.1
+- `app/`: main Android module
+  - `app/build.gradle`: applies `com.android.application`, enables experimental coroutine support, and declares `kotlinx-coroutines-android:0.12`
+  - `app/src/main/java/com/example/webapi/`: Kotlin code (`MainActivity`, `WebApiClient`)
+  - `app/src/main/res/layout/activity_main.xml`: UI layout
+
+#### Getting started
+1. Open the project with Android Studio 2.3 (requires Gradle 3.3+).
+2. Install SDK 25 and Build Tools 25.0.2 via the SDK Manager.
+3. Sync Gradle to fetch Kotlin 1.1.1 and `kotlinx-coroutines`.
+4. Run the app on an emulator or Android device (API 16 minimum).
+
+#### Usage
+- Enter the service URL (`http://10.0.2.2:9000` from the emulator) and, if required, a Bearer token (no more `--token` flag—just fill the field).
+- Tap `Actualiser` to retrieve customers served by `/api/clients`.
+- Tap a customer to pre-fill the form and use `Mettre a jour` or `Supprimer`.
+- Fill in identifier, name, and email, then tap `Creer` to add a customer.
+
+#### Kotlin 1.1 features leveraged
+- Experimental coroutines (`kotlinx-coroutines-android:0.12`) replacing `AsyncTask` to simplify network orchestration.
+- Standard extension functions `takeIf`/`takeUnless`, `trimStart`/`trimEnd`, `isBlank`, `getOrNull` to make code more expressive.
+- `typealias` to document the JSON representation.
+- Data-class destructuring when rendering list items.
+
+#### Technical details
+- HTTP calls rely on `HttpURLConnection` and `org.json`, both available by default on Android.
+- Coroutine jobs launched on `UI` are cancelled in `onDestroy` to avoid context leaks.
+- `CommonPool` handles background execution, then results are applied to the UI via `launch(UI)`.
+
+#### Testing
+1. Start `WebApiApp` locally or on an accessible host.
+2. Run the app on an API 16+ emulator/device.
+3. Validate CRUD operations (`Creer`, `Actualiser`, `Mettre a jour`, `Supprimer`) and list rendering.
+
+## 2016-04-07 | e1567ed
+
+### Android Kotlin Application for WebApiApp
+This Kotlin mobile app consumes the .NET `WebApiApp` service and provides a UI to list, create, update, and delete customers.
+
+#### Prerequisites
+- Android Studio 2.1 (or IntelliJ IDEA with the Android plugin)
+- Kotlin plugin 1.0.1
+- Android SDK 23 (Android 6.0) and Build Tools 23.0.3
+- A WebApiApp server reachable over HTTP (e.g. `http://10.0.2.2:9000`) and a Bearer token if security is enabled
+
+#### Project structure
+- `build.gradle` (root): configures Gradle 2.x, Android plugin 2.1.0, and Kotlin 1.0.1
+- `app/`: main Android module
+  - `app/build.gradle`: applies `com.android.application` and `kotlin-android`
+  - `app/src/main/java/com/example/webapi/`: Kotlin sources including `MainActivity` and `WebApiClient`
+  - `app/src/main/res/layout/activity_main.xml`: UI layout
+
+#### Getting started
+1. Open the folder with Android Studio 2.1.
+2. Ensure SDK 23 and Build Tools 23.0.3 are installed.
+3. Sync Gradle; the project expects Gradle 2.10+ (checked by Android Studio).
+4. Run the app on an emulator or Android device (API 16 minimum).
+
+#### Usage
+- Provide the service URL (`http://10.0.2.2:9000` from the emulator) and, if required, a Bearer token.
+- Tap `Actualiser` to load the customer list from `/api/clients`.
+- Selecting a customer fills the form; adjust fields then use `Mettre a jour` or `Supprimer`.
+- Use `Creer` to add a customer (all fields required).
+
+#### Technical details
+- Networking relies on `HttpURLConnection`.
+- JSON deserialisation uses `org.json` (bundled with Android).
+- Network operations run inside `AsyncTask` instances to respect UI-thread constraints.
+
+#### Testing
+Scenarios involve running the app on an emulator/device alongside a functional WebApiApp server. Ensure API routes and DTOs (`ClientDto` with `Identifiant`, `Nom`, `Email`) stay compatible.
