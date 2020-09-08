@@ -1,3 +1,44 @@
+## 2020-09-08 | kotlin-1-4
+
+### تطبيق أندرويد بكوتلن لـ WebApiApp
+هذا الإصدار يرفع المشروع إلى Kotlin 1.4.0 ويعتمد منظومة AndroidX مع الحفاظ على التكامل مع خدمة .NET WebApiApp.
+
+#### المتطلبات المسبقة
+- Android Studio 4.0.1 (يتضمن Gradle 6.1.1)
+- ملحق كوتلن 1.4.0
+- Android SDK 30 (Android 11) مع أدوات البناء المطابقة
+- خادم WebApiApp متاح (مثل http://10.0.2.2:9000) ورمز Bearer صالح عند الحاجة
+
+#### بنية المشروع
+- build.gradle (الجذر): Android Gradle Plugin 4.0.1 وKotlin 1.4.0 مع المستودعات google() وjcenter() وmavenCentral().
+- gradle.properties: تفعِّل AndroidX وJetifier وتفرض أسلوب الشفرة الرسمي لكوتلن وتزيد إعدادات JVM الخاصة بجرادل.
+- app/build.gradle: مستوى ترجمة/استهداف SDK 30، حد أدنى 21، دعم ViewBinding، واعتماد lifecycle-runtime-ktx:2.2.0 وkotlinx-coroutines-android:1.3.9.
+- app/src/main/java/com/example/webapi/MainActivity.kt: نشاط يعتمد ViewBinding وlifecycleScope.
+- app/src/main/java/com/example/webapi/WebApiClient.kt: عميل HTTP مبني على HttpURLConnection.
+
+#### البدء
+1. افتح المشروع بواسطة Android Studio 4.0.1.
+2. ثبِّت حزمة منصة Android 30 وأدوات البناء المطابقة من خلال مدير SDK.
+3. نفّذ مزامنة Gradle لتنزيل مكتبات AndroidX وKotlin 1.4.0 وkotlinx-coroutines-android:1.3.9.
+4. شغّل التطبيق على محاكي أو جهاز أندرويد يعمل بواجهة برمجية لا تقل عن 21.
+
+#### الاستخدام
+- أدخل رابط الخدمة (http://10.0.2.2:9000 من المحاكي) وأضف رمز Bearer إذا لزم الأمر.
+- زر Actualiser يجلب العملاء المعروضين عبر /api/clients.
+- اختيار عميل يملأ النموذج مسبقًا لتعديله أو حذفه.
+- اكتب المعرّف والاسم والبريد الإلكتروني لإضافة عميل جديد.
+
+#### ميزات Kotlin 1.4 المستخدمة
+- Kotlin 1.4.0 مع الأسلوب الرسمي للشفرة والمخرجات المتوافقة مع Java 8.
+- كوروتينات مستقرة (kotlinx-coroutines-android:1.3.9) مدارة بواسطة lifecycleScope وDispatchers.IO.
+- ViewBinding بديلًا عن findViewById مدعومًا من Android Gradle Plugin 4.0.1.
+- امتدادات KTX مثل isVisible وcore-ktx لتنظيف منطق الواجهة.
+
+#### ملاحظات تقنية
+- يعتمد WebApiClient على HttpURLConnection وorg.json المتاحين افتراضيًا على أندرويد.
+- يعزل Dispatchers.IO العمليات المحجوبة، بينما يتولى lifecycleScope إيقافها تلقائيًا مع دورة حياة النشاط.
+- تبقى الواجهة مبنية على ListView وArrayAdapter، وهي مكونات متاحة.
+
 # تاريخ المستودع
 
 يوثق هذا المستند محتوى ملف README لكل تحديث في مستودع `kotlin`.

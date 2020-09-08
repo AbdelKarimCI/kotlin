@@ -2,6 +2,47 @@
 
 Ce document restitue, pour chaque commit du depot `kotlin`, le contenu du README tel qu il existait a cette revision.
 
+## 2020-09-08 | kotlin-1-4
+
+### Application Android Kotlin pour WebApiApp
+Cette revision migre le projet vers Kotlin 1.4.0 et l ecosysteme AndroidX tout en conservant l integration au service .NET `WebApiApp`.
+
+#### Prerequis
+- Android Studio 4.0.1 (Gradle 6.1.1 inclus)
+- Plugin Kotlin 1.4.0
+- Android SDK 30 (Android 11) et outils de build associes
+- Un serveur WebApiApp accessible (exemple `http://10.0.2.2:9000`) et, si besoin, un jeton Bearer valide
+
+#### Structure du projet
+- `build.gradle` (racine) : plugin Android 4.0.1, Kotlin 1.4.0 et depots `google()`/`jcenter()`/`mavenCentral()`.
+- `gradle.properties` : active AndroidX, Jetifier et le style officiel Kotlin.
+- `app/build.gradle` : compile/target SDK 30, minSdk 21, ViewBinding, `lifecycle-runtime-ktx:2.2.0` et `kotlinx-coroutines-android:1.3.9`.
+- `app/src/main/java/com/example/webapi/MainActivity.kt` : Activity basee sur ViewBinding et `lifecycleScope`.
+- `app/src/main/java/com/example/webapi/WebApiClient.kt` : client HTTP `HttpURLConnection`.
+
+#### Mise en route
+1. Ouvrez le projet dans Android Studio 4.0.1.
+2. Installez via le SDK Manager la plateforme Android 30 et les outils associes.
+3. Synchronisez Gradle pour telecharger AndroidX, Kotlin 1.4.0 et `kotlinx-coroutines-android:1.3.9`.
+4. Lancez l application sur un emulateur ou un appareil Android (API 21 minimum).
+
+#### Utilisation
+- Saisissez l URL du service (`http://10.0.2.2:9000` depuis l emulateur) et, si besoin, un jeton Bearer.
+- `Actualiser` charge les clients exposes par `/api/clients`.
+- La selection d un client pre-remplit le formulaire pour mise a jour ou suppression.
+- Renseignez identifiant, nom et email pour creer un client.
+
+#### Nouveautes Kotlin 1.4 exploitees
+- Kotlin 1.4.0, style officiel et compilation Java 8.
+- Coroutines stables (`kotlinx-coroutines-android:1.3.9`) pilotees via `lifecycleScope` et `Dispatchers.IO`.
+- ViewBinding remplace `findViewById` et exploite les classes generees par l Android Gradle Plugin 4.0.1.
+- Extensions KTX (`isVisible`, `core-ktx`) pour rendre le code plus idiomatique.
+
+#### Details techniques
+- `WebApiClient` repose sur `HttpURLConnection` et `org.json`.
+- `Dispatchers.IO` isole les operations reseau, `lifecycleScope` gere l annulation automatique.
+- L interface reste basee sur `ListView`/`ArrayAdapter`, composants disponibles.
+
 ## 2017-11-30 | a1b2c3d
 
 ### Application Android Kotlin pour WebApiApp
@@ -125,3 +166,4 @@ C est une application mobile Kotlin. Elle consomme le service .NET `WebApiApp` e
 
 #### Tests
 Les scenarios de test reposent sur l execution de l application sur un appareil/emulateur avec un serveur WebApiApp fonctionnel. Assurez-vous que les routes et DTO de l API restent compatibles (`ClientDto` avec `Identifiant`, `Nom`, `Email`).
+
