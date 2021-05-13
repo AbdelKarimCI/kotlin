@@ -2,7 +2,48 @@
 
 Ce document restitue, pour chaque commit du depot `kotlin`, le contenu du README tel qu il existait a cette revision.
 
-## 2020-09-08 | kotlin-1-4
+## 2021-05-13 | kotlin-1.5
+
+### Application Android Kotlin pour WebApiApp
+Cette revision met le projet a jour vers Kotlin 1.5.10 et l Android Gradle Plugin 4.2.1 tout en conservant la compatibilite avec le service .NET `WebApiApp`.
+
+#### Prerequis
+- Android Studio 4.2.1 (Gradle 6.7.1 incluse)
+- Plugin Kotlin 1.5.10
+- Android SDK 30 (Android 11) et outils de build associes
+- Un serveur WebApiApp accessible (par exemple `http://10.0.2.2:9000`) et, si besoin, un jeton Bearer valide
+
+#### Structure du projet
+- `build.gradle` (racine) : Android Gradle Plugin 4.2.1, Kotlin 1.5.10 et depots `google()`/`mavenCentral()` (avec `jcenter()` en lecture seule).
+- `gradle.properties` : active AndroidX/Jetifier, fixe le style Kotlin officiel et ajuste les arguments JVM Gradle.
+- `app/build.gradle` : compile/target SDK 30, minSdk 21, ViewBinding active, dependances `core-ktx:1.5.0`, `appcompat:1.3.0`, `lifecycle-runtime-ktx:2.3.1`, `kotlinx-coroutines-android:1.5.0`.
+- `app/src/main/java/com/example/webapi/MainActivity.kt` : Activity ViewBinding + `lifecycleScope`.
+- `app/src/main/java/com/example/webapi/WebApiClient.kt` : client HTTP `HttpURLConnection` avec `JsonString` implemente en `@JvmInline value class`.
+
+#### Mise en route
+1. Ouvrez le projet avec Android Studio 4.2.1.
+2. Installez la plateforme Android 30 et les outils requis depuis le SDK Manager.
+3. Synchronisez Gradle pour telecharger AndroidX, Kotlin 1.5.10 et `kotlinx-coroutines-android:1.5.0`.
+4. Lancez l application sur un emulateur ou appareil Android (API 21 minimum).
+
+#### Utilisation
+- Saisissez l URL du service (`http://10.0.2.2:9000`) et, si necessaire, un jeton Bearer.
+- `Actualiser` charge les clients exposes par `/api/clients`.
+- Selectionner un client pre-remplit le formulaire pour mise a jour ou suppression.
+- Identifiant, nom et email restent requis pour creer un client.
+
+#### Nouveautes Kotlin 1.5 exploitees
+- Kotlin 1.5.10 et Stdlib 1.5 (helpers `buildList`, API `Result` modernisee).
+- `JsonString` converti en `@JvmInline value class` afin de typer les reponses JSON sans allocation supplementaire.
+- Coroutines `kotlinx-coroutines-android:1.5.0` avec annulation cooperative et API `Flow` actualisee.
+- Dependances AndroidX a jour (Core KTX 1.5.0, AppCompat 1.3.0, Lifecycle 2.3.1) pour assurer la compatibilite Android 11.
+
+#### Details techniques
+- `WebApiClient` continue de s appuyer sur `HttpURLConnection`/`org.json` pour limiter les dependances.
+- `Dispatchers.IO` isole les appels reseau, `lifecycleScope` gere l annulation automatique.
+- L UI reste fondee sur `ListView`/`ArrayAdapter`, composants disponibles sur toutes les versions visees.
+
+## 2020-09-08 | kotlin-1.4
 
 ### Application Android Kotlin pour WebApiApp
 Cette revision migre le projet vers Kotlin 1.4.0 et l ecosysteme AndroidX tout en conservant l integration au service .NET `WebApiApp`.
@@ -43,7 +84,7 @@ Cette revision migre le projet vers Kotlin 1.4.0 et l ecosysteme AndroidX tout e
 - `Dispatchers.IO` isole les operations reseau, `lifecycleScope` gere l annulation automatique.
 - L interface reste basee sur `ListView`/`ArrayAdapter`, composants disponibles.
 
-## 2017-11-30 | a1b2c3d
+## 2017-11-30 | kotlin-1.2
 
 ### Application Android Kotlin pour WebApiApp
 Cette version adopte Kotlin 1.2.0 tout en respectant les outils disponibles a cette date. L application consomme toujours le service .NET `WebApiApp` et propose une interface pour gerer les clients.
@@ -83,7 +124,7 @@ Cette version adopte Kotlin 1.2.0 tout en respectant les outils disponibles a ce
 - Les coroutines lancees sur le contexte UI sont annulees dans `onDestroy` pour eviter les fuites.
 - Les operations reseau s executent sur `Dispatchers.Default`, puis les resultats sont reinjectes dans l UI via `launch(UI)`.
 
-## 2017-03-24 | 5afa1b6
+## 2017-03-24 | kotlin-1.1
 
 ### Application Android Kotlin pour WebApiApp
 Cette application mobile Kotlin a ete mise a jour pour Kotlin 1.1.1. Elle consomme le service .NET `WebApiApp` et fournit une interface permettant de lister, creer, mettre a jour et supprimer des clients.
@@ -129,7 +170,7 @@ Cette application mobile Kotlin a ete mise a jour pour Kotlin 1.1.1. Elle consom
 2. Lancez l application sur un appareil/emulateur API 16+.
 3. Verifiez les operations CRUD (`Creer`, `Actualiser`, `Mettre a jour`, `Supprimer`) et l affichage de la liste.
 
-## 2016-04-07 | e1567ed
+## 2016-04-07 | kotlin-1.0
 
 ### Application Android Kotlin pour WebApiApp
 C est une application mobile Kotlin. Elle consomme le service .NET `WebApiApp` et expose une interface utilisateur pour lister, creer, mettre a jour et supprimer des clients.
@@ -166,4 +207,3 @@ C est une application mobile Kotlin. Elle consomme le service .NET `WebApiApp` e
 
 #### Tests
 Les scenarios de test reposent sur l execution de l application sur un appareil/emulateur avec un serveur WebApiApp fonctionnel. Assurez-vous que les routes et DTO de l API restent compatibles (`ClientDto` avec `Identifiant`, `Nom`, `Email`).
-

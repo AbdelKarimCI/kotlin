@@ -9,7 +9,18 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 
-typealias JsonString = String
+@JvmInline
+value class JsonString(val raw: String) {
+    val isBlank: Boolean get() = raw.isBlank()
+
+    fun takeUnlessBlank(): String? = raw.takeUnless { it.isBlank() }
+
+    fun asJsonArray(): JSONArray = JSONArray(raw)
+
+    fun asJsonObject(): JSONObject = JSONObject(raw)
+
+    override fun toString(): String = raw
+}
 
 data class ClientDto(var identifiant: String?, var nom: String?, var email: String?)
 
@@ -19,23 +30,23 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
 
     fun listClients(): List<ClientDto> {
         val response = request("GET", "api/clients", null)
-        if (response.isBlank()) {
+        if (response.isBlank) {
             return emptyList()
         }
-        val array = JSONArray(response)
-        val clients = mutableListOf<ClientDto>()
-        for (index in 0 until array.length()) {
-            array.optJSONObject(index)?.let { clients += toClient(it) }
+        val array = response.asJsonArray()
+        return buildList {
+            for (index in 0 until array.length()) {
+                array.optJSONObject(index)?.let { add(toClient(it)) }
+            }
         }
-        return clients
     }
 
     fun getClient(identifiant: String): ClientDto {
         val response = request("GET", "api/clients/$identifiant", null)
-        if (response.isBlank()) {
+        if (response.isBlank) {
             throw ApiException("Client introuvable", 404)
         }
-        return toClient(JSONObject(response))
+        return toClient(response.asJsonObject())
     }
 
     fun createClient(dto: ClientDto): ClientDto {
@@ -69,9 +80,9 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
 
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = readStream(stream)
+            val response = JsonString(readStream(stream))
             if (status !in 200..299) {
-                val message = response.takeUnless { it.isBlank() } ?: "HTTP $status"
+                val message = response.takeUnlessBlank() ?: "HTTP $status"
                 throw ApiException(message, status)
             }
             response
@@ -87,7 +98,7 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
     }
 
     private fun JsonString.toClientOr(fallback: ClientDto): ClientDto =
-        takeUnless { it.isBlank() }?.let { toClient(JSONObject(it)) } ?: fallback
+        takeUnlessBlank()?.let { toClient(JSONObject(it)) } ?: fallback
 
     private fun openConnection(relativePath: String): HttpURLConnection {
         val trimmedBase = baseUrl.trimEnd('/')

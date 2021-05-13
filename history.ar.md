@@ -1,4 +1,49 @@
-## 2020-09-08 | kotlin-1-4
+# تاريخ المستودع
+
+يوثق هذا المستند محتوى ملف README لكل التزام في مستودع `kotlin` كما كان في تلك المراجعة.
+
+## 2021-05-13 | kotlin-1.5
+
+### تطبيق أندرويد بكوتلن لـ WebApiApp
+هذا الإصدار يرفع المشروع إلى Kotlin 1.5.10 و Android Gradle Plugin 4.2.1 مع الحفاظ على التكامل مع خدمة .NET `WebApiApp`.
+
+#### المتطلبات المسبقة
+- Android Studio 4.2.1 (يتضمن Gradle 6.7.1)
+- ملحق كوتلن 1.5.10
+- Android SDK 30 (Android 11) مع أدوات البناء المطابقة
+- خادم WebApiApp متاح (مثل `http://10.0.2.2:9000`) ورمز Bearer صالح عند الحاجة
+
+#### بنية المشروع
+- `build.gradle` (الجذر): Android Gradle Plugin 4.2.1، Kotlin 1.5.10 ومستودعات `google()` و`mavenCentral()` (`jcenter()` للقراءة فقط).
+- `gradle.properties`: تفعّل AndroidX وJetifier، تفرض أسلوب الشفرة الرسمي لكوتلن وتضبط إعدادات JVM الخاصة بجرادل.
+- `app/build.gradle`: مستوى ترجمة/استهداف SDK 30، حد أدنى 21، دعم ViewBinding، واعتماد `core-ktx:1.5.0`، `appcompat:1.3.0`، `lifecycle-runtime-ktx:2.3.1`، `kotlinx-coroutines-android:1.5.0`.
+- `app/src/main/java/com/example/webapi/MainActivity.kt`: نشاط يستخدم ViewBinding و`lifecycleScope` لإدارة الـ coroutines.
+- `app/src/main/java/com/example/webapi/WebApiClient.kt`: عميل `HttpURLConnection` مع `JsonString` مُعاد كتابته كـ `@JvmInline value class` لمعالجة JSON.
+
+#### البدء
+1. افتح المشروع بواسطة Android Studio 4.2.1.
+2. ثبّت منصة Android 30 وأدوات البناء عبر مدير SDK.
+3. نفّذ مزامنة Gradle لتنزيل مكتبات AndroidX، كوتلن 1.5.10 و`kotlinx-coroutines-android:1.5.0`.
+4. شغّل التطبيق على محاكي أو جهاز أندرويد يعمل بواجهة برمجية لا تقل عن 21.
+
+#### الاستخدام
+- أدخل رابط الخدمة (`http://10.0.2.2:9000` من المحاكي) وأضف رمز Bearer إذا لزم الأمر.
+- زر `Actualiser` يجلب العملاء المعروضين عبر `/api/clients`.
+- اختيار عميل يملأ النموذج مسبقًا للتعديل أو الحذف.
+- اكتب المعرّف والاسم والبريد الإلكتروني لإضافة عميل جديد.
+
+#### ميزات Kotlin 1.5 المستخدمة
+- اعتماد Kotlin 1.5.10 وStdlib 1.5 (مثل `buildList` وتحسينات `Result`).
+- تحويل `JsonString` إلى `@JvmInline value class` لتغليف الاستجابات JSON دون كلفة إضافية.
+- تحديث coroutines إلى `kotlinx-coroutines-android:1.5.0` لتحسين الإلغاء التعاوني وواجهات Flow.
+- تحديث مكونات AndroidX (Core KTX 1.5.0، AppCompat 1.3.0، Lifecycle 2.3.1) لضمان التوافق مع Android 11.
+
+#### ملاحظات تقنية
+- يعتمد `WebApiClient` على `HttpURLConnection` و`org.json` لتجنب التبعيات الخارجية.
+- يقوم `Dispatchers.IO` بعزل الاستدعاءات الشبكية بينما يتولى `lifecycleScope` إيقافها تلقائيًا مع دورة حياة النشاط.
+- تظل الواجهة مبنية على `ListView` و`ArrayAdapter`، وهي مكونات متاحة عبر إصدارات أندرويد المستهدفة.
+
+## 2020-09-08 | kotlin-1.4
 
 ### تطبيق أندرويد بكوتلن لـ WebApiApp
 هذا الإصدار يرفع المشروع إلى Kotlin 1.4.0 ويعتمد منظومة AndroidX مع الحفاظ على التكامل مع خدمة .NET WebApiApp.
@@ -43,7 +88,7 @@
 
 يوثق هذا المستند محتوى ملف README لكل تحديث في مستودع `kotlin`.
 
-## 2017-11-30 | a1b2c3d
+## 2017-11-30 | kotlin-1.2
 
 ### تطبيق Android بلغة Kotlin لخدمة WebApiApp
 يحدث هذا الإصدار المشروع إلى Kotlin 1.2.0 ما زال التطبيق يستهلك خدمة .NET `WebApiApp` ويقدم واجهة لإدارة العملاء.
@@ -83,7 +128,7 @@
 - يتم إلغاء مهام الـ coroutine المرتبطة بواجهة المستخدم داخل `onDestroy` لمنع تسرب الموارد.
 - تُنفذ العمليات الشبكية على `Dispatchers.Default` ثم تُطبّق النتائج على الواجهة باستخدام `launch(UI)`.
 
-## 2017-03-24 | 5afa1b6
+## 2017-03-24 | kotlin-1.1
 
 ### تطبيق Android بلغة Kotlin لخدمة WebApiApp
 تم تحديث هذا الإصدار إلى Kotlin 1.1.1 مع الحفاظ على تكامل الخدمة الخلفية `WebApiApp`.
@@ -129,7 +174,7 @@
 2. شغّل التطبيق على جهاز أو محاكي بمستوى API 16 أو أعلى.
 3. تحقق من عمليات CRUD (`Creer`، `Actualiser`، `Mettre a jour`، `Supprimer`) ومن عرض القائمة.
 
-## 2016-04-07 | e1567ed
+## 2016-04-07 | kotlin-1.0
 
 ### تطبيق Android بلغة Kotlin لخدمة WebApiApp
 يقدم هذا الإصدار الأولي واجهة لإدارة العملاء اعتمادًا على خدمة `WebApiApp`.
