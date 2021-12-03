@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:hint="@string/base_url_hint"
         android:inputType="textUri"
-        android:text="http://10.0.2.2:9000" />
+        android:text="http://10.0.2.2:8080" />
 
     <EditText
         android:id="@+id/tokenInput"

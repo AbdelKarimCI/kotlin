@@ -2,6 +2,41 @@
 
 This document preserves the README content for each commit in the `kotlin` repository, translated into English where needed.
 
+## 2021-12-02 | kotlin-1.6
+
+### Kotlin Billing Applications Suite (2021)
+Major refresh: Kotlin 1.6.0, Android Gradle Plugin 7.0.4 and a full multi-application workspace (Ktor REST API, Kotlin/JS web, Swing desktop, CLI and Android) all sharing the same billing domain module.
+
+#### Prerequisites
+- JDK 11, Gradle 7.0.x / Android Studio Arctic Fox (2020.3.1).
+- Android SDK 31, emulator or device running API 21+.
+- Node.js 14+ for the Kotlin/JS target.
+
+#### Project structure
+- `billing-domain`: domain model (Clients/Products/Invoices), in-memory repository, `BillingService`, kotlinx-serialization 1.3.1, coroutines 1.5.2.
+- `billing-api`: Ktor 1.6.4 REST API (Netty, ContentNegotiation JSON, CORS, Logback).
+- `billing-console`: Kotlin CLI (`kotlinx-cli`) to list, summarise and create invoices.
+- `billing-desktop`: Swing UI driven by `Dispatchers.Swing`, displays data and creates sample invoices.
+- `billing-web`: Kotlin/JS IR frontend using `kotlinx-html` and `window.fetch` to call the API.
+- `app`: Android app (compile/target SDK 31, Core KTX 1.7.0, AppCompat 1.4.0, Lifecycle 2.4.0, coroutines-android 1.5.2, Java 11 desugaring) compiled with Kotlin 1.6.0.
+
+#### Applications & commands
+- API: `./gradlew :billing-api:run` -> `http://localhost:8080`.
+- Console: `./gradlew :billing-console:run --args="clients|products|invoices|summary|create-invoice ..."`.
+- Desktop: `./gradlew :billing-desktop:run`.
+- Web: `./gradlew :billing-web:browserDevelopmentRun` then open the browser tab.
+- Android: open `app` in Android Studio and deploy (base URL `http://10.0.2.2:8080`).
+
+#### Kotlin 1.6 highlights
+- Kotlin 1.6.0 everywhere, kotlinx-serialization 1.3.1 and coroutines 1.5.2 shared across modules.
+- `@JvmInline value class` (`JsonString`), repository `Flow` streams from the domain.
+- 2021 ecosystem: Ktor 1.6.4, kotlinx-cli 0.3.4, kotlinx-html 0.7.3, Logback 1.2.7.
+
+#### Validation
+1. Start `:billing-api:run`.
+2. Interact via the console (`summary`), web frontend or desktop UI to exercise CRUD operations.
+3. On Android, run through client creation/update/deletion against the Kotlin API.
+
 ## 2021-05-13 | kotlin-1.5
 
 ### Android Kotlin Application for WebApiApp

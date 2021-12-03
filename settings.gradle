@@ -1,2 +1,7 @@
 rootProject.name = 'kotlin-webapi-client'
 include ':app'
+include ':billing-domain'
+include ':billing-api'
+include ':billing-console'
+include ':billing-desktop'
+include ':billing-web'

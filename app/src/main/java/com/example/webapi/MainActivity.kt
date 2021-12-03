@@ -10,6 +10,7 @@ import com.example.webapi.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
@@ -30,9 +31,9 @@ class MainActivity : AppCompatActivity() {
             clientsList.emptyView = emptyView
             clientsList.setOnItemClickListener { _, _, position, _ ->
                 clients.getOrNull(position)?.let { dto ->
-                    identifiantInput.setText(dto.identifiant.orEmpty())
-                    nomInput.setText(dto.nom.orEmpty())
-                    emailInput.setText(dto.email.orEmpty())
+                    identifiantInput.setText(dto.id.orEmpty())
+                    nomInput.setText(dto.fullName)
+                    emailInput.setText(dto.email)
                 }
             }
 
@@ -62,12 +63,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun createClient() {
         val service = createService() ?: return
-        val identifiant = binding.identifiantInput.text.toString().trim()
+        val identifiant = binding.identifiantInput.text.toString().trim().takeIf { it.isNotEmpty() }
         val nom = binding.nomInput.text.toString().trim()
         val email = binding.emailInput.text.toString().trim()
 
-        if (identifiant.isEmpty() || nom.isEmpty() || email.isEmpty()) {
-            showError("Identifiant, nom et email sont requis.")
+        if (nom.isEmpty() || email.isEmpty()) {
+            showError("Nom complet et email sont requis.")
             return
         }
 
@@ -127,7 +128,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 block()
             } catch (ex: ApiException) {
-                showError("Erreur ${ex.statusCode} : ${ex.message}")
+                showError("Erreur ${ex.statusCode} : ${ex.userFacingMessage()}")
             } catch (ex: Exception) {
                 showError(ex.message ?: "Erreur inconnue")
             } finally {
@@ -147,8 +148,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun formatClient(dto: ClientDto): String {
-        val (identifiant, nom, email) = dto
-        return "${identifiant ?: "(sans identifiant)"} | ${nom ?: "(sans nom)"} | ${email ?: "(sans email)"}"
+        val identifiant = dto.id ?: "(nouveau)"
+        return "$identifiant | ${dto.fullName} | ${dto.email}"
     }
 
     private fun showError(message: String) {
@@ -175,5 +176,14 @@ class MainActivity : AppCompatActivity() {
         binding.createButton.isEnabled = enable
         binding.updateButton.isEnabled = enable
         binding.deleteButton.isEnabled = enable
+    }
+
+    private fun ApiException.userFacingMessage(): String {
+        val raw = message ?: return "Erreur inconnue"
+        return try {
+            JSONObject(raw).optString("error", raw)
+        } catch (_: Exception) {
+            raw
+        }
     }
 }

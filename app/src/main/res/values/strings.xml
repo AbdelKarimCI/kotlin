@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WebApi Client</string>
-    <string name="base_url_hint">Base URL (ex: http://10.0.2.2:9000)</string>
+    <string name="base_url_hint">Base URL (ex: http://10.0.2.2:8080)</string>
     <string name="token_hint">Bearer token (optionnel)</string>
     <string name="refresh">Actualiser</string>
     <string name="create">Creer</string>
     <string name="update">Mettre a jour</string>
     <string name="delete">Supprimer</string>
-    <string name="identifiant_hint">Identifiant</string>
-    <string name="nom_hint">Nom</string>
+    <string name="identifiant_hint">Identifiant (optionnel)</string>
+    <string name="nom_hint">Nom complet</string>
     <string name="email_hint">Email</string>
     <string name="empty_list">Aucun client</string>
     <string name="loading">Chargement...</string>

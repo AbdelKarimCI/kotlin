@@ -2,6 +2,41 @@
 
 يوثق هذا المستند محتوى ملف README لكل التزام في مستودع `kotlin` كما كان في تلك المراجعة.
 
+## 2021-12-02 | kotlin-1.6
+
+### حزمة تطبيقات كوتلن للفوترة (2021)
+تحديث جذري إلى Kotlin 1.6.0 و Android Gradle Plugin 7.0.4 مع تحويل المشروع إلى مستودع متعدد التطبيقات (واجهة برمجية Ktor، واجهة ويب Kotlin/JS، تطبيق سطح مكتب Swing، أداة سطر أوامر، وتطبيق أندرويد) تعتمد جميعها على طبقة نطاق مشتركة للفوترة.
+
+#### المتطلبات الأساسية
+- JDK 11 و Gradle 7.0.x / Android Studio Arctic Fox 2020.3.1.
+- حزمة تطوير أندرويد SDK 31 ومحاكي أو جهاز يعمل بإصدار API 21 على الأقل.
+- Node.js 14 أو أحدث لتشغيل هدف Kotlin/JS.
+
+#### هيكل المشروع
+- `billing-domain`: نماذج العملاء/المنتجات/الفواتير، مستودع في الذاكرة، خدمة `BillingService`، مكتبة serialization 1.3.1 و coroutines 1.5.2.
+- `billing-api`: خادم REST مبني على Ktor 1.6.4 (Netty، تفاوض JSON، CORS، Logback).
+- `billing-console`: أداة CLI باستخدام kotlinx-cli لعرض القوائم، استخراج الملخصات وإنشاء فواتير.
+- `billing-desktop`: واجهة Swing تعتمد على Dispatchers.Swing لتحديث القوائم وإنشاء فواتير تجريبية.
+- `billing-web`: واجهة ويب Kotlin/JS (IR) مع kotlinx-html و `window.fetch` للتعامل مع واجهة Ktor.
+- `app`: تطبيق أندرويد (compile/target 31، Core KTX 1.7.0، AppCompat 1.4.0، Lifecycle 2.4.0، coroutines-android 1.5.2، دعم Java 11 desugaring) مبني بكوتلن 1.6.0.
+
+#### التطبيقات والأوامر
+- الواجهة البرمجية: `./gradlew :billing-api:run` → `http://localhost:8080`.
+- سطر الأوامر: `./gradlew :billing-console:run --args="clients|products|invoices|summary|create-invoice ..."`.
+- سطح المكتب: `./gradlew :billing-desktop:run`.
+- الويب: `./gradlew :billing-web:browserDevelopmentRun` ثم فتح المتصفح.
+- أندرويد: فتح مجلد `app` في Android Studio وتشغيل التطبيق (العنوان الافتراضي `http://10.0.2.2:8080`).
+
+#### مستجدات Kotlin 1.6
+- استخدام Kotlin 1.6.0 في كل الوحدات مع kotlinx-serialization 1.3.1 و coroutines 1.5.2.
+- `@JvmInline value class` (`JsonString`) وتدفقات `Flow` من طبقة النطاق.
+- مكتبات 2021: Ktor 1.6.4، kotlinx-cli 0.3.4، kotlinx-html 0.7.3، Logback 1.2.7.
+
+#### التحقق
+1. تشغيل `:billing-api:run`.
+2. استخدام أداة CLI (أمر `summary`)، أو واجهة الويب، أو تطبيق سطح المكتب لاختبار عمليات CRUD.
+3. على أندرويد، تجربة إنشاء/تحديث/حذف العميل عبر الواجهة البرمجية المكتوبة بكوتلن.
+
 ## 2021-05-13 | kotlin-1.5
 
 ### تطبيق أندرويد بكوتلن لـ WebApiApp
