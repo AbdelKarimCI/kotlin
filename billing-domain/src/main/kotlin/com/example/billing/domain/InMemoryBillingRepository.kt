@@ -6,11 +6,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.LocalDate
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.plus
 import java.util.UUID
 
 class InMemoryBillingRepository(
-    seed: BillingSnapshot = BillingSampleData.snapshot()
+    seed: BillingSnapshot = BillingSampleData.snapshot(),
+    private val clock: Clock = Clock.System,
+    private val timeZone: TimeZone = TimeZone.currentSystemDefault()
 ) : BillingRepository {
 
     private val mutex = Mutex()
@@ -84,8 +90,8 @@ class InMemoryBillingRepository(
         val normalized = invoice.copy(
             id = invoiceId,
             details = normalizedDetails,
-            issuedOn = invoice.issuedOn.ifBlank { LocalDate.now().toString() },
-            dueOn = invoice.dueOn.ifBlank { LocalDate.now().plusDays(30).toString() },
+            issuedOn = invoice.issuedOn.ifBlank { todayAsString() },
+            dueOn = invoice.dueOn.ifBlank { todayPlusDays(30) },
             totalExcludingVat = roundAmount(normalizedDetails.sumOf { it.lineTotalExcludingVat }),
             totalVat = roundAmount(normalizedDetails.sumOf { it.lineTotalVat }),
             totalIncludingVat = roundAmount(normalizedDetails.sumOf { it.lineTotalIncludingVat })
@@ -169,4 +175,14 @@ class InMemoryBillingRepository(
             lineTotalIncludingVat = incVat
         )
     }
+
+    private fun todayAsString(): String =
+        clock.now().toLocalDateTime(timeZone).date.toString()
+
+    private fun todayPlusDays(days: Int): String =
+        clock.now()
+            .toLocalDateTime(timeZone)
+            .date
+            .plus(days, DateTimeUnit.DAY)
+            .toString()
 }

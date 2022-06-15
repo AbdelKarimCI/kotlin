@@ -85,6 +85,17 @@ class BillingService(
         return saveInvoice(invoice)
     }
 
+    suspend fun createInvoice(draft: InvoiceDraft): InvoiceWithClient =
+        createInvoice(
+            clientId = draft.clientId,
+            lines = draft.lines,
+            issuedOn = draft.issuedOn,
+            dueOn = draft.dueOn,
+            currency = draft.currency,
+            status = draft.status,
+            notes = draft.notes
+        )
+
     suspend fun invoiceSummary(): List<InvoiceSummary> =
         repository.listInvoices()
             .groupBy { it.status }

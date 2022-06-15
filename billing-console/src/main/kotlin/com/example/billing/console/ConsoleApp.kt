@@ -3,6 +3,7 @@ package com.example.billing.console
 import com.example.billing.domain.BillingService
 import com.example.billing.domain.InvoiceStatus
 import com.example.billing.domain.NewInvoiceLine
+import com.example.billing.domain.issueInvoice
 import kotlinx.cli.ArgParser
 import kotlinx.cli.ArgType
 import kotlinx.cli.default
@@ -11,8 +12,11 @@ import kotlinx.cli.option
 import kotlinx.cli.required
 import kotlinx.cli.subcommands
 import kotlinx.coroutines.runBlocking
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 
 fun main(args: Array<String>) {
     val parser = ArgParser("billing-cli")
@@ -32,7 +36,7 @@ fun main(args: Array<String>) {
             |Billing CLI - exemples :
             |  ./gradlew :billing-console:run --args="clients"
             |  ./gradlew :billing-console:run --args="products"
-            |  ./gradlew :billing-console:run --args="create-invoice --client <ID> --line <productId>:<qty> --issue 2021-12-02 --due 2021-12-31"
+            |  ./gradlew :billing-console:run --args="create-invoice --client <ID> --line <productId>:<qty> --issue 2022-06-01 --due 2022-06-30"
             """.trimMargin()
         )
     } else {
@@ -106,7 +110,7 @@ private class SummaryCommand(
 
 private class CreateInvoiceCommand(
     private val service: BillingService
-) : kotlinx.cli.Subcommand("create-invoice", "Crée une facture simple pour un client") {
+) : kotlinx.cli.Subcommand("create-invoice", "Crée une facture pour un client") {
 
     private val clientId by option(ArgType.String, fullName = "client", description = "Identifiant client").required()
     private val status by option(
@@ -114,10 +118,12 @@ private class CreateInvoiceCommand(
         fullName = "status",
         description = "Statut de la facture"
     ).default(InvoiceStatus.DRAFT)
+    private val currency by option(ArgType.String, fullName = "currency", description = "Code devise (ex: EUR)")
+        .default("EUR")
     private val issueDate by option(ArgType.String, fullName = "issue", description = "Date d'émission (YYYY-MM-DD)")
-        .default(LocalDate.now().toString())
+        .default(today())
     private val dueDate by option(ArgType.String, fullName = "due", description = "Date d'échéance (YYYY-MM-DD)")
-        .default(LocalDate.now().plusDays(30).toString())
+        .default(defaultDueDate())
     private val notes by option(ArgType.String, fullName = "notes", description = "Notes libres")
     private val line by option(
         ArgType.String,
@@ -134,35 +140,48 @@ private class CreateInvoiceCommand(
             line.map { parseLine(it) }
         }
 
-        val invoice = service.createInvoice(
-            clientId = clientId,
-            lines = selectedLines,
-            issuedOn = issueDate,
-            dueOn = dueDate,
-            status = status,
-            notes = notes
-        )
+        val invoice = with(service) {
+            issueInvoice(clientId, currency = currency) {
+                this.status = this@CreateInvoiceCommand.status
+                issuedOn = issueDate
+                dueOn = dueDate
+                notes?.let(::note)
+                selectedLines.forEach { entry ->
+                    line(entry.productId, entry.quantity, entry.discount)
+                }
+            }
+        }
 
-        val formatter = DateTimeFormatter.ISO_DATE
-        println("Facture créée : ${invoice.invoice.id}")
+        println("Facture cree : ${invoice.invoice.id}")
         println(" Client : ${invoice.client.fullName}")
         println(" Statut : ${invoice.invoice.status}")
-        println(" Emise le : ${LocalDate.parse(invoice.invoice.issuedOn, formatter)}")
+        println(" Emise le : ${invoice.invoice.issuedOn}")
+        println(" Echeance : ${invoice.invoice.dueOn}")
         println(" Total TTC : ${invoice.invoice.totalIncludingVat} ${invoice.invoice.currency}")
         invoice.invoice.details.forEach { detail ->
             println("   - ${detail.productId} x${detail.quantity} -> ${detail.lineTotalIncludingVat} ${invoice.invoice.currency}")
         }
     }
 
-    private suspend fun parseLine(raw: String): NewInvoiceLine {
+    private fun parseLine(raw: String): NewInvoiceLine {
         val tokens = raw.split(":")
         require(tokens.size in 2..3) {
             "Format de ligne invalide ($raw). Utiliser produitId:quantite[:remise]"
         }
         val productId = tokens[0]
         val quantity = tokens[1].toIntOrNull()?.takeIf { it > 0 }
-            ?: error("Quantité invalide pour $raw")
+            ?: error("Quantite invalide pour $raw")
         val discount = if (tokens.size == 3) tokens[2].toDoubleOrNull() ?: 0.0 else 0.0
         return NewInvoiceLine(productId = productId, quantity = quantity, discount = discount)
     }
 }
+
+private fun today(): String =
+    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+
+private fun defaultDueDate(): String =
+    Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .date
+        .plus(30, DateTimeUnit.DAY)
+        .toString()

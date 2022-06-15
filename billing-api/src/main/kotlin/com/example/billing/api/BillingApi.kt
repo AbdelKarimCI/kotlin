@@ -7,30 +7,35 @@ import com.example.billing.domain.InvoiceDetail
 import com.example.billing.domain.InvoiceStatus
 import com.example.billing.domain.InvoiceWithClient
 import com.example.billing.domain.Product
-import io.ktor.application.Application
-import io.ktor.application.call
-import io.ktor.application.ApplicationCall
-import io.ktor.application.install
-import io.ktor.features.CORS
-import io.ktor.features.CallLogging
-import io.ktor.features.ContentNegotiation
-import io.ktor.features.StatusPages
+import com.example.billing.domain.issueInvoice
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.HttpStatusCode.Companion.NotFound
 import io.ktor.http.HttpStatusCode.Companion.NoContent
+import io.ktor.http.HttpStatusCode.Companion.NotFound
 import io.ktor.http.HttpStatusCode.Companion.UnprocessableEntity
-import io.ktor.request.receive
-import io.ktor.response.respond
-import io.ktor.response.respondText
-import io.ktor.routing.delete
-import io.ktor.routing.get
-import io.ktor.routing.post
-import io.ktor.routing.put
-import io.ktor.routing.route
-import io.ktor.routing.routing
-import io.ktor.serialization.json
+import io.ktor.resources.Resource
+import io.ktor.server.resources.Resources
+import io.ktor.server.resources.post
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.call
+import io.ktor.server.application.install
 import io.ktor.server.netty.EngineMain
+import io.ktor.server.plugins.callloging.CallLogging
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.plugins.cors.routing.anyHost
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -47,6 +52,7 @@ fun Application.module() {
     install(CORS) {
         anyHost()
     }
+    install(Resources)
     install(ContentNegotiation) {
         json(
             Json {
@@ -57,13 +63,13 @@ fun Application.module() {
         )
     }
     install(StatusPages) {
-        exception<IllegalArgumentException> { cause ->
+        exception<IllegalArgumentException> { call, cause ->
             call.respond(UnprocessableEntity, mapOf("error" to cause.message))
         }
-        exception<NoSuchElementException> { cause ->
+        exception<NoSuchElementException> { call, cause ->
             call.respond(NotFound, mapOf("error" to cause.message))
         }
-        exception<Throwable> { cause ->
+        exception<Throwable> { call, cause ->
             environment.log.error("Unhandled error", cause)
             call.respond(
                 HttpStatusCode.InternalServerError,
@@ -74,7 +80,7 @@ fun Application.module() {
 
     routing {
         get("/") {
-            call.respondText("Billing API (Ktor 1.6)", ContentType.Text.Plain)
+            call.respondText("Billing API (Ktor 2.0)", ContentType.Text.Plain)
         }
 
         get("/health") {
@@ -164,6 +170,24 @@ fun Application.module() {
                 call.respond(if (deleted) NoContent else NotFound)
             }
         }
+
+        post<QuickInvoiceResource> { resource ->
+            val payload = call.receiveValidated<QuickInvoicePayload>()
+            require(payload.lines.isNotEmpty()) { "Au moins une ligne de facture est requise." }
+            val saved = withContext(Dispatchers.IO) {
+                with(service) {
+                    issueInvoice(resource.clientId, currency = payload.currency) {
+                        status = payload.status
+                        payload.notes?.let(::note)
+                        payload.dueInDays?.let { dueInDays(it) }
+                        payload.lines.forEach { entry ->
+                            line(entry.productId, entry.quantity, entry.discount)
+                        }
+                    }
+                }
+            }
+            call.respond(HttpStatusCode.Created, saved)
+        }
     }
 }
 
@@ -214,6 +238,25 @@ data class ProductPayload(
         isActive = active
     )
 }
+
+@Resource("/api/invoices/{clientId}/quick")
+data class QuickInvoiceResource(val clientId: String)
+
+@Serializable
+data class QuickInvoicePayload(
+    val currency: String = "EUR",
+    val status: InvoiceStatus = InvoiceStatus.DRAFT,
+    val dueInDays: Int? = null,
+    val notes: String? = null,
+    val lines: List<QuickInvoiceLinePayload> = emptyList()
+)
+
+@Serializable
+data class QuickInvoiceLinePayload(
+    val productId: String,
+    val quantity: Int,
+    val discount: Double = 0.0
+)
 
 @Serializable
 data class InvoiceDraftPayload(

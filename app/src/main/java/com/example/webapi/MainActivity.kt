@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
             createButton.setOnClickListener { createClient() }
             updateButton.setOnClickListener { updateClient() }
             deleteButton.setOnClickListener { deleteClient() }
+            summaryButton.setOnClickListener { showSummary() }
         }
     }
 
@@ -152,9 +153,23 @@ class MainActivity : AppCompatActivity() {
         return "$identifiant | ${dto.fullName} | ${dto.email}"
     }
 
+    private fun showSummary() {
+        val service = createService() ?: return
+        launchRequest {
+            val summary = withContext(Dispatchers.IO) { service.invoiceSummary() }
+            if (summary.isEmpty()) {
+                showStatus("Aucune facture a resumer.")
+            } else {
+                val message = summary.joinToString(separator = "\n") {
+                    "${it.status}: ${it.count} facture(s) -> ${it.totalIncludingVat} EUR"
+                }
+                showStatus(message)
+            }
+        }
+    }
+
     private fun showError(message: String) {
-        binding.statusText.text = message
-        binding.statusText.isVisible = true
+        showStatus(message)
     }
 
     private fun clearStatus() {
@@ -176,6 +191,7 @@ class MainActivity : AppCompatActivity() {
         binding.createButton.isEnabled = enable
         binding.updateButton.isEnabled = enable
         binding.deleteButton.isEnabled = enable
+        binding.summaryButton.isEnabled = enable
     }
 
     private fun ApiException.userFacingMessage(): String {
@@ -185,5 +201,10 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             raw
         }
+    }
+
+    private fun showStatus(message: String) {
+        binding.statusText.text = message
+        binding.statusText.isVisible = true
     }
 }

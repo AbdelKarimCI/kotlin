@@ -2,7 +2,7 @@ package com.example.billing.desktop
 
 import com.example.billing.domain.BillingService
 import com.example.billing.domain.InvoiceStatus
-import com.example.billing.domain.NewInvoiceLine
+import com.example.billing.domain.issueInvoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,7 +12,6 @@ import kotlinx.coroutines.withContext
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.EventQueue
-import java.time.LocalDate
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import javax.swing.DefaultListModel
@@ -79,7 +78,7 @@ class BillingDesktopWindow(
         }
         add(JScrollPane(list), BorderLayout.CENTER)
         add(
-            JButton("Rafraîchir").apply { addActionListener { refreshClients() } },
+            JButton("Rafraichir").apply { addActionListener { refreshClients() } },
             BorderLayout.SOUTH
         )
     }
@@ -90,7 +89,7 @@ class BillingDesktopWindow(
         }
         add(JScrollPane(list), BorderLayout.CENTER)
         val actions = JPanel().apply {
-            add(JButton("Rafraîchir").apply { addActionListener { refreshProducts() } })
+            add(JButton("Rafraichir").apply { addActionListener { refreshProducts() } })
         }
         add(actions, BorderLayout.SOUTH)
     }
@@ -106,8 +105,9 @@ class BillingDesktopWindow(
         }
 
         val buttons = JPanel().apply {
-            add(JButton("Rafraîchir").apply { addActionListener { refreshInvoices() } })
-            add(JButton("Créer une facture d'exemple").apply { addActionListener { createSampleInvoice() } })
+            add(JButton("Rafraichir").apply { addActionListener { refreshInvoices() } })
+            add(JButton("Resume").apply { addActionListener { showSummary() } })
+            add(JButton("Creer une facture demo").apply { addActionListener { createSampleInvoice() } })
         }
 
         add(JScrollPane(list), BorderLayout.CENTER)
@@ -127,7 +127,7 @@ class BillingDesktopWindow(
             SwingUtilities.invokeLater {
                 clientsModel.clear()
                 clients.forEach { client ->
-                    clientsModel.addElement("${client.fullName} • ${client.email}")
+                    clientsModel.addElement("${client.fullName} | ${client.email}")
                 }
             }
         }
@@ -139,7 +139,7 @@ class BillingDesktopWindow(
             SwingUtilities.invokeLater {
                 productsModel.clear()
                 products.forEach { product ->
-                    productsModel.addElement("${product.name} • ${product.unitPrice} ${product.currency}")
+                    productsModel.addElement("${product.name} | ${product.unitPrice} ${product.currency}")
                 }
             }
         }
@@ -151,9 +151,9 @@ class BillingDesktopWindow(
             SwingUtilities.invokeLater {
                 invoicesModel.clear()
                 invoices.forEach { (invoice, client) ->
-                    invoicesModel.addElement("${invoice.id.take(8)} • ${client.fullName} • ${invoice.totalIncludingVat} ${invoice.currency} • ${invoice.status}")
+                    invoicesModel.addElement("${invoice.id.take(8)} | ${client.fullName} | ${invoice.totalIncludingVat} ${invoice.currency} | ${invoice.status}")
                 }
-                invoiceDetails.text = "Sélectionnez une facture pour voir les détails."
+                invoiceDetails.text = "Selectionnez une facture pour voir les details."
             }
         }
     }
@@ -164,7 +164,7 @@ class BillingDesktopWindow(
             return
         }
         scope.launch {
-            val invoiceId = selected.substringBefore(" •")
+            val invoiceId = selected.substringBefore(" |")
             val invoice = withContext(Dispatchers.IO) { service.getInvoice(invoiceId) }
             SwingUtilities.invokeLater {
                 if (invoice == null) {
@@ -175,7 +175,7 @@ class BillingDesktopWindow(
                         appendLine("Client : ${invoice.client.fullName}")
                         appendLine("Statut : ${invoice.invoice.status}")
                         appendLine("Emission : ${invoice.invoice.issuedOn}")
-                        appendLine("Echéance : ${invoice.invoice.dueOn}")
+                        appendLine("Echeance : ${invoice.invoice.dueOn}")
                         appendLine("Lignes :")
                         invoice.invoice.details.forEach { detail ->
                             appendLine("  - ${detail.productId} x${detail.quantity} -> ${detail.lineTotalIncludingVat} ${invoice.invoice.currency}")
@@ -201,21 +201,37 @@ class BillingDesktopWindow(
             val client = clients.random()
             val product = products.random()
             withContext(Dispatchers.IO) {
-                service.createInvoice(
-                    clientId = client.id,
-                    lines = listOf(NewInvoiceLine(productId = product.id, quantity = 1)),
-                    issuedOn = LocalDate.now().toString(),
-                    dueOn = LocalDate.now().plusDays(30).toString(),
-                    status = InvoiceStatus.SENT,
-                    notes = "Générée depuis l'application desktop."
-                )
+                with(service) {
+                    issueInvoice(client.id) {
+                        status = InvoiceStatus.SENT
+                        note("Generee depuis l application desktop.")
+                        dueInDays(21)
+                        line(product.id, 1)
+                    }
+                }
             }
             refreshInvoices()
             SwingUtilities.invokeLater {
                 JOptionPane.showMessageDialog(
                     frame,
-                    "Facture créée pour ${client.fullName} avec le produit ${product.name}."
+                    "Facture cree pour ${client.fullName} avec le produit ${product.name}."
                 )
+            }
+        }
+    }
+
+    private fun showSummary() {
+        scope.launch {
+            val summary = withContext(Dispatchers.IO) { service.invoiceSummary() }
+            val message = if (summary.isEmpty()) {
+                "Pas de factures a resumer."
+            } else {
+                summary.joinToString(separator = "\n") {
+                    "- ${it.status}: ${it.count} factures pour ${it.totalIncludingVat} EUR"
+                }
+            }
+            SwingUtilities.invokeLater {
+                JOptionPane.showMessageDialog(frame, message, "Resume des factures", JOptionPane.INFORMATION_MESSAGE)
             }
         }
     }

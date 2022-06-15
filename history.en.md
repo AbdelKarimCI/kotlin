@@ -2,9 +2,45 @@
 
 This document preserves the README content for each commit in the `kotlin` repository, translated into English where needed.
 
+## 2022-06-15 | kotlin-1.7
+
+### Kotlin Billing Applications Suite
+Upgrade to Kotlin 1.7.0, Android Gradle Plugin 7.2.1 and Ktor 2.0.2. Introduces an `issueInvoice { ... }` DSL powered by context receivers to demonstrate Kotlin 1.7 features.
+
+#### Prerequisites
+- JDK 11, Gradle 7.4 / Android Studio Chipmunk 2021.2.1.
+- Android SDK 32, emulator or device targeting API 21+.
+- Node.js 16+ for the Kotlin/JS target.
+
+#### Project structure
+- `billing-domain`: Kotlinx Serialization 1.3.3, Coroutines 1.6.2, kotlinx-datetime 0.3.2 and the new invoice DSL.
+- `billing-api`: Ktor 2.0.2 (Netty, Resources, ContentNegotiation JSON, CORS, Logback 1.2.11) plus `POST /api/invoices/{clientId}/quick`.
+- `billing-console`: Kotlin CLI (`kotlinx-cli` 0.3.5) using the `issueInvoice` DSL.
+- `billing-desktop`: Swing UI with summary dialog and DSL-based invoice creation (`Dispatchers.Swing`).
+- `billing-web`: Kotlin/JS IR frontend using `kotlinx-html` 0.8.0 and kotlinx-serialization 1.3.3 for typed fetches.
+- `app`: Android app (SDK 32, Core KTX 1.8.0, AppCompat 1.4.2, Lifecycle 2.5.0, coroutines-android 1.6.2) with a new "Afficher resume" button.
+
+#### Applications & commands
+- API: `./gradlew :billing-api:run` (Ktor 2.0.2).
+- Web: `./gradlew :billing-web:browserDevelopmentRun` (lists + status summary).
+- Console: `./gradlew :billing-console:run --args="create-invoice ..."` (context receiver DSL).
+- Desktop: `./gradlew :billing-desktop:run` (summary dialog and demo invoice).
+- Android: base URL `http://10.0.2.2:8080`, client CRUD + summary button.
+
+#### Kotlin 1.7 highlights
+- Context receivers preview: `issueInvoice` builder shared across modules.
+- Ecosystem refresh: Ktor 2.0.2, kotlinx-datetime 0.3.2, kotlinx-serialization 1.3.3, coroutines 1.6.2.
+- Updated AndroidX stack (Core KTX 1.8.0, Lifecycle 2.5.0).
+
+#### Validation
+1. `:billing-api:run`.
+2. CLI: `create-invoice` then `summary`.
+3. Kotlin/JS SPA (`browserDevelopmentRun`) and Swing desktop to verify summaries and quick invoices.
+4. Android: use "Afficher resume" to fetch `/api/invoices/summary/status`.
+
 ## 2021-12-02 | kotlin-1.6
 
-### Kotlin Billing Applications Suite (2021)
+### Kotlin Billing Applications Suite
 Major refresh: Kotlin 1.6.0, Android Gradle Plugin 7.0.4 and a full multi-application workspace (Ktor REST API, Kotlin/JS web, Swing desktop, CLI and Android) all sharing the same billing domain module.
 
 #### Prerequisites
@@ -30,7 +66,7 @@ Major refresh: Kotlin 1.6.0, Android Gradle Plugin 7.0.4 and a full multi-applic
 #### Kotlin 1.6 highlights
 - Kotlin 1.6.0 everywhere, kotlinx-serialization 1.3.1 and coroutines 1.5.2 shared across modules.
 - `@JvmInline value class` (`JsonString`), repository `Flow` streams from the domain.
-- 2021 ecosystem: Ktor 1.6.4, kotlinx-cli 0.3.4, kotlinx-html 0.7.3, Logback 1.2.7.
+- ecosystem: Ktor 1.6.4, kotlinx-cli 0.3.4, kotlinx-html 0.7.3, Logback 1.2.7.
 
 #### Validation
 1. Start `:billing-api:run`.

@@ -20,18 +20,23 @@ repositories {
 dependencies {
     implementation project(':billing-domain')
 
-    implementation "io.ktor:ktor-server-core:${rootProject.ext.ktor_version}"
-    implementation "io.ktor:ktor-server-netty:${rootProject.ext.ktor_version}"
-    implementation "io.ktor:ktor-serialization:${rootProject.ext.ktor_version}"
-    implementation "io.ktor:ktor-server-auth:${rootProject.ext.ktor_version}"
-    implementation "io.ktor:ktor-server-call-logging:${rootProject.ext.ktor_version}"
-    implementation "io.ktor:ktor-server-status-pages:${rootProject.ext.ktor_version}"
-    implementation "ch.qos.logback:logback-classic:1.2.7"
+    implementation "io.ktor:ktor-server-core-jvm:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-server-netty-jvm:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-server-content-negotiation-jvm:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-serialization-kotlinx-json-jvm:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-server-auth-jvm:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-server-call-logging-jvm:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-server-status-pages-jvm:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-server-resources-jvm:${rootProject.ext.ktor_version}"
+    implementation "ch.qos.logback:logback-classic:1.2.11"
 
-    testImplementation "io.ktor:ktor-server-tests:${rootProject.ext.ktor_version}"
+    testImplementation "io.ktor:ktor-server-tests-jvm:${rootProject.ext.ktor_version}"
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
 }
 
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-    kotlinOptions.jvmTarget = "11"
+    kotlinOptions {
+        jvmTarget = "11"
+        freeCompilerArgs += "-Xcontext-receivers"
+    }
 }

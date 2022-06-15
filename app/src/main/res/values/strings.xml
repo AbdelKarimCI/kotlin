@@ -7,6 +7,7 @@
     <string name="create">Creer</string>
     <string name="update">Mettre a jour</string>
     <string name="delete">Supprimer</string>
+    <string name="summary">Afficher resume</string>
     <string name="identifiant_hint">Identifiant (optionnel)</string>
     <string name="nom_hint">Nom complet</string>
     <string name="email_hint">Email</string>

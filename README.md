@@ -1,58 +1,73 @@
-# Suite d'applications Kotlin pour la facturation (2021)
+# Suite d'applications Kotlin pour la facturation
 
-Cette mise a jour porte le depot sur Kotlin 1.6.0 (limite chronologique 02/12/2021) et transforme l ancien client Android en une suite d applications Kotlin couvrant les principaux cas d usage d un systeme de facturation : API REST, client web Kotlin/JS, interface desktop, console interactive et application Android. Toutes les briques partagent un module de domaine commun qui expose les operations CRUD completes sur les entites `Client`, `Produit`, `Facture` et `DetailFacture`.
+Cette evolution porte le depot sur Kotlin 1.7.0 et met en avant une suite d'applications coherentes autour d'un module de domaine unique : API REST Ktor 2.0, client web Kotlin/JS typé, application desktop Swing, CLI interactive et application Android. Les operations CRUD complètes couvrent `Client`, `Product`, `Invoice` et `InvoiceDetail`, enrichies d'un DSL Kotlin utilisant les context receivers pour generer des factures.
 
 ## Prerequis
-- JDK 11 (necessaire pour l Android Gradle Plugin 7.0.4 et les applications JVM).
-- Gradle 7.0.x (Android Studio Arctic Fox 2020.3.1+ configure automatiquement l outil). Les scripts restent en Groovy pour rester coherents avec 2021.
-- Android Studio Arctic Fox (2020.3.1) ou plus recent compatible Kotlin 1.6.0, SDK Android 31, emulateur/API >= 21.
-- Node.js 14+ pour executer la cible Kotlin/JS en mode navigateur (`browserDevelopmentRun`).
-- (Optionnel) Un navigateur moderne pour la SPA Kotlin/JS et une plateforme desktop (Windows/macOS/Linux) pour l application Swing.
+- JDK 11 (Android Gradle Plugin 7.2.x et applications JVM).
+- Gradle 7.4+ (Android Studio Chipmunk 2021.2.1 ou IntelliJ IDEA 2022.1 gere automatiquement la version).
+- Android Studio Chipmunk (ou plus recent) avec SDK Android 32 et emulateur/appareil API >= 21.
+- Node.js 16+ pour la cible Kotlin/JS (`browserDevelopmentRun`).
+- Navigateurs Chromium/Firefox recents pour la SPA Kotlin/JS et un poste Windows/macOS/Linux pour l'application Swing.
 
 ## Architecture du monorepo
-- `billing-domain` : module JVM Kotlin pur. Il contient les data classes `Client`, `Product`, `Invoice`, `InvoiceDetail`, les interfaces de repository, l implementation en memoire (`InMemoryBillingRepository`), le service applicatif et des jeux de donnees de demonstration. Kotlinx Serialization 1.3.1 et Coroutines 1.5.2 sont utilises pour exposer une API reactive (`Flow`) et des DTO serialisables.
-- `billing-api` : serveur REST Ktor 1.6.4 (Netty). Il expose les routes `/api/clients`, `/api/products`, `/api/invoices`, `.../summary/status`, gere la negotiation JSON (kotlinx-serialization), CORS et la journalisation via Logback 1.2.7.
-- `billing-console` : outil CLI Kotlin/JVM base sur `kotlinx-cli`. Il liste les donnees, resume les factures et genere une facture a partir d arguments (`--client`, `--line produitId:quantite[:remise]`).
-- `billing-desktop` : application Swing Kotlin utilisant `Dispatchers.Swing` (coroutines 1.5.2) pour rafraichir les listes (clients, produits, factures) et creer des factures d exemple depuis l interface.
-- `billing-web` : frontend Kotlin/JS (IR) utilisant `kotlinx-html-js` et `window.fetch` pour dialoguer avec l API Ktor. Il affiche etat de sante, listes clients/produits/factures et stocke l URL de l API dans `localStorage`.
-- `app` : application Android (minSdk 21, target/compile SDK 31, core library desugaring active). L ecran principal consomme directement l API Kotlin mise a jour pour gerer le schema JSON `Client` (nom complet, email, adresse optionnelle) via `HttpURLConnection`.
-- `history.*` / `README.md` : documentation francaise, anglaise et arabe mise a niveau pour contextualiser l evolution jusqu a Kotlin 1.6.0.
+- `billing-domain` : coeur metier Kotlin/JVM.  
+  - Kotlinx Serialization 1.3.3, Coroutines 1.6.2 et kotlinx-datetime 0.3.2.  
+  - Repository memoire synchronise (`Mutex` + `Flow`).  
+  - DSL `InvoiceDraftBuilder` supportant context receivers (`issueInvoice { ... }`) pour illustrer Kotlin 1.7.
+- `billing-api` : serveur REST Netty base sur Ktor 2.0.2.  
+  - Plugins `Resources`, `ContentNegotiation`, `StatusPages`, `CORS`, `CallLogging`.  
+  - Endpoints CRUD classiques (`/api/clients`, `/api/products`, `/api/invoices`) et endpoint `POST /api/invoices/{clientId}/quick` exploitant le DSL Kotlin.  
+  - Logback 1.2.11.
+- `billing-console` : CLI Kotlin (kotlinx-cli 0.3.5) integrant le DSL `issueInvoice`, resume par statut et options `--currency`, `--line produit:quantite[:remise]`.
+- `billing-desktop` : UI Swing reactive (`Dispatchers.Swing`) avec resume en temps reel et creation de factures via le DSL (21 jours d'echeance par defaut).
+- `billing-web` : front Kotlin/JS (IR) utilisant kotlinx-html 0.8.0, kotlinx-coroutines 1.6.2 et kotlinx-serialization 1.3.3 pour consommer typed JSON (clients, produits, factures, resume).  
+- `app` : application Android (compile/target SDK 32, Core KTX 1.8.0, AppCompat 1.4.2, Lifecycle 2.5.0, coroutines-android 1.6.2). L'ecran principal gère le CRUD client et affiche le resume des factures via la nouvelle API.
+- `history.fr|en|ar.md` : historique francais/anglais/arabe mis a jour avec la revision Kotlin 1.7.0.
 
 ## Lancer les applications
 
-> Toutes les commandes Gradle sont a executer depuis la racine du depot.
+> Toutes les commandes Gradle ci-dessous se lancent depuis la racine (`c:\GitHub\kotlin`).
 
-- **API REST**  
+- **API REST (Ktor 2.0)**  
   `./gradlew :billing-api:run`  
-  Le serveur Netty ecoute sur `http://localhost:8080`. Les routes acceptent/retournent des `Client`, `Product`, `Invoice` et gerent la creation/mise a jour/suppression. L endpoint `/health` renseigne l etat pour le frontend web.
+  Serveur sur `http://localhost:8080`. Endpoints principaux :  
+  - `GET /health` (etat)  
+  - `GET/POST/PUT/DELETE /api/clients`, `/api/products`, `/api/invoices`  
+  - `POST /api/invoices/{clientId}/quick` (creation rapid via DSL)  
+  - `GET /api/invoices/summary/status` (regroupement par statut)
 
-- **Client web Kotlin/JS**  
+- **Client Web Kotlin/JS**  
   `./gradlew :billing-web:browserDevelopmentRun`  
-  Ouvre un serveur de dev sur `http://localhost:8081`. Renseignez la base API (par defaut `http://localhost:8080`), testez la connexion puis chargez clients/produits/factures.
+  Serveur webpack sur `http://localhost:8081`. L'UI fournit : test de sante, listes clients/produits/factures et resume typé.  
 
-- **Console interactive**  
-  `./gradlew :billing-console:run --args="clients"`  
-  Commandes disponibles : `clients`, `products`, `invoices`, `summary`, `create-invoice --client <id> --line <produit:quantite[:remise]>`.
+- **Console Kotlin**  
+  `./gradlew :billing-console:run --args="create-invoice --client <ID> --line <produit>:2:0.1 --currency EUR"`  
+  Commandes disponibles : `clients`, `products`, `invoices`, `summary`, `create-invoice`.
 
-- **Application desktop Swing**  
+- **Desktop Swing**  
   `./gradlew :billing-desktop:run`  
-  Fenetre Kotlin affiche les listes et permet de generer une facture pour un client et un produit au hasard.
+  Onglets clients/produits/factures avec resume instantane et creation d'une facture demo parametree (`dueInDays(21)`).
 
-- **Application Android**  
-  Ouvrir le module `app/` dans Android Studio, synchroniser Gradle puis lancer `app` sur un emulateur ou appareil API 21+. L ecran consomme directement l API Kotlin (URL par defaut `http://10.0.2.2:8080`) et gere le CRUD client.
+- **Android**  
+  Ouvrir `app/` dans Android Studio Chipmunk, synchroniser Gradle (AGP 7.2.1, Kotlin 1.7.0), lancer sur emulateur/appareil API 21+. Saisir `http://10.0.2.2:8080` dans la barre d'URL et exploiter le CRUD client + bouton « Afficher resume ».
 
-- **Tests et verification rapide**  
-  Chaque module s appuie sur `BillingService` et beneficie d un jeu de donnees en memoire. Pour un test complet : demarrer `:billing-api:run`, lancer le frontend web, le desktop et la console pour constater la synchronisation des donnees.
+- **Tests rapides**  
+  1. Demarrer `:billing-api:run`.  
+  2. Depuis la console : `./gradlew :billing-console:run --args="summary"`.  
+  3. Naviguer sur `http://localhost:8081` pour verifier les listes et le resume (Kotlin/JS).  
+  4. Utiliser l'application desktop ou Android pour valider la coherence des donnees.  
 
-## Points saillants Kotlin 1.6 (<= 02/12/2021)
-- Kotlin 1.6.0 pour toutes les cibles JVM/Android/JS et Kotlinx Serialization 1.3.1 pour partager les DTO entre l API et le domaine.
-- Coroutines 1.5.2 (`Flow`, `Dispatchers.Swing`, `withContext(IO)`) pour orchestrer operations reseau et UI (Android, Swing, CLI).
-- `@JvmInline value class` (`JsonString`) conserve la compatibilite avec l ancien client Android tout en profitant des optimisations Kotlin 1.6.
-- Multitude de frameworks 2021 : Ktor 1.6.4, kotlinx-cli 0.3.4, Kotlin/JS IR + kotlinx-html 0.7.3, Logback 1.2.7.
-- Support Android modernise : AGP 7.0.4, Core KTX 1.7.0, AppCompat 1.4.0, Lifecycle 2.4.0, coroutines-android 1.5.2, desugaring Java 11 pour `java.time`.
+## Nouveautes Kotlin 1.7 mises en oeuvre
+- **Context receivers (Apercu 1.7)** : DSL `issueInvoice { ... }` partage entre API, CLI et Desktop pour decrire une facture (lignes, notes, echeances, devise).  
+- **Ktor 2.0.2** : nouvelle API Resources, pipeline plugin unique, serialisation Kotlinx JSON.  
+- **kotlinx-datetime** : gestion des dates dans le repository en memoire (Clock/System + TimeZone) sans `java.time` sur Android.  
+- **Coroutines 1.6.2** : `Dispatchers.Swing`, `MainScope` Kotlin/JS, cancellation structuree.  
+- **kotlinx-serialization 1.3.3** : typage de l'UI web, transport JSON partage entre modules.  
+- **Ecosysteme** : AndroidX Core KTX 1.8.0, Lifecycle 2.5.0, desugaring 1.1.6, Logback 1.2.11, kotlinx-cli 0.3.5, kotlinx-html 0.8.0.
 
 ## Validation fonctionnelle
-1. `./gradlew :billing-api:run` pour lancer l API.
-2. Executer au choix la console (`:billing-console:run --args="summary"`), l UI web (`:billing-web:browserDevelopmentRun`) ou le desktop (`:billing-desktop:run`) pour consommer les endpoints CRUD.
-3. Sur Android, parametrer `http://10.0.2.2:8080` puis tester les operations clients.
-4. Optionnel : verifier les snapshots exposes par `BillingService.snapshot()` (console `summary`) ou l endpoint `/api/invoices/summary/status`.
+1. `./gradlew :billing-api:run` pour lancer l'API.
+2. Console : `./gradlew :billing-console:run --args="create-invoice --client <ID> --line <produit>:1"` puis `--args="summary"` pour valider le DSL.
+3. Web : `./gradlew :billing-web:browserDevelopmentRun` et acceder a `http://localhost:8081`.
+4. Desktop : `./gradlew :billing-desktop:run` et utiliser le bouton « Resume » puis « Creer une facture demo ».
+5. Android : renseigner l'URL `http://10.0.2.2:8080`, charger les clients et afficher le resume.

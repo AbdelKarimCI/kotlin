@@ -2,9 +2,45 @@
 
 يوثق هذا المستند محتوى ملف README لكل التزام في مستودع `kotlin` كما كان في تلك المراجعة.
 
+## 2022-06-15 | kotlin-1.7
+
+### حزمة تطبيقات كوتلن للفوترة (2022)
+ترقية إلى Kotlin 1.7.0 وAndroid Gradle Plugin 7.2.1 وKtor 2.0.2 مع DSL جديد `issueInvoice` يستفيد من context receivers لإبراز مزايا كوتلن لعام 2022.
+
+#### المتطلبات الأساسية
+- JDK 11 وGradle 7.4 / Android Studio Chipmunk 2021.2.1.
+- حزمة تطوير أندرويد SDK 32 مع محاكي أو جهاز يعمل بإصدار API 21 أو أحدث.
+- Node.js 16 أو أحدث لتشغيل هدف Kotlin/JS.
+
+#### بنية المشروع
+- `billing-domain`: يستخدم kotlinx-serialization 1.3.3 وcoroutines 1.6.2 وkotlinx-datetime 0.3.2 مع DSL مخصص لإنشاء الفواتير.
+- `billing-api`: خادم Ktor 2.0.2 (Netty وResources وContentNegotiation JSON وCORS وLogback 1.2.11) مع المسار `POST /api/invoices/{clientId}/quick`.
+- `billing-console`: أداة سطر أوامر تعتمد على `issueInvoice`.
+- `billing-desktop`: تطبيق Swing بملخص فوري وخيار إنشاء فاتورة تجريبية.
+- `billing-web`: واجهة Kotlin/JS (IR) مع kotlinx-html 0.8.0 وkotlinx-serialization 1.3.3.
+- `app`: تطبيق أندرويد SDK 32 (Core KTX 1.8.0 وAppCompat 1.4.2 وLifecycle 2.5.0 وcoroutines-android 1.6.2) مزود بزر "Afficher resume".
+
+#### التطبيقات والأوامر
+- API: الأمر `./gradlew :billing-api:run`.
+- الويب: `./gradlew :billing-web:browserDevelopmentRun`.
+- سطر الأوامر: `./gradlew :billing-console:run --args="create-invoice ..."`.
+- سطح المكتب: `./gradlew :billing-desktop:run`.
+- أندرويد: استخدام العنوان `http://10.0.2.2:8080` لتنفيذ عمليات CRUD مع الملخص.
+
+#### مستجدات Kotlin 1.7
+- Context receivers (نسخة معاينة) ضمن DSL `issueInvoice`.
+- تحديث منظومة Ktor 2.0.2 وkotlinx-datetime 0.3.2 وkotlinx-serialization 1.3.3 وcoroutines 1.6.2.
+- تحديث مكتبات AndroidX (Core KTX 1.8.0 وLifecycle 2.5.0).
+
+#### التحقق
+1. تشغيل `:billing-api:run`.
+2. تنفيذ أمر CLI `create-invoice` ثم `summary`.
+3. استخدام تطبيق الويب Kotlin/JS وتطبيق Swing لمراقبة الملخص والفواتير.
+4. تجربة زر الملخص داخل تطبيق أندرويد.
+
 ## 2021-12-02 | kotlin-1.6
 
-### حزمة تطبيقات كوتلن للفوترة (2021)
+### حزمة تطبيقات كوتلن للفوترة
 تحديث جذري إلى Kotlin 1.6.0 و Android Gradle Plugin 7.0.4 مع تحويل المشروع إلى مستودع متعدد التطبيقات (واجهة برمجية Ktor، واجهة ويب Kotlin/JS، تطبيق سطح مكتب Swing، أداة سطر أوامر، وتطبيق أندرويد) تعتمد جميعها على طبقة نطاق مشتركة للفوترة.
 
 #### المتطلبات الأساسية
@@ -30,7 +66,7 @@
 #### مستجدات Kotlin 1.6
 - استخدام Kotlin 1.6.0 في كل الوحدات مع kotlinx-serialization 1.3.1 و coroutines 1.5.2.
 - `@JvmInline value class` (`JsonString`) وتدفقات `Flow` من طبقة النطاق.
-- مكتبات 2021: Ktor 1.6.4، kotlinx-cli 0.3.4، kotlinx-html 0.7.3، Logback 1.2.7.
+- مكتبات : Ktor 1.6.4، kotlinx-cli 0.3.4، kotlinx-html 0.7.3، Logback 1.2.7.
 
 #### التحقق
 1. تشغيل `:billing-api:run`.

@@ -2,9 +2,45 @@
 
 Ce document restitue, pour chaque commit du depot `kotlin`, le contenu du README tel qu il existait a cette revision.
 
+## 2022-06-15 | kotlin-1.7
+
+### Suite d'applications Kotlin pour la facturation
+Migration vers Kotlin 1.7.0, Android Gradle Plugin 7.2.1 et adoption de Ktor 2.0.2. Ajout d un DSL `issueInvoice` base sur les context receivers pour illustrer les nouveautes du langage.
+
+#### Prerequis
+- JDK 11, Gradle 7.4 / Android Studio Chipmunk 2021.2.1.
+- Android SDK 32, emulateur ou terminal API 21 minimum.
+- Node.js 16+ pour Kotlin/JS.
+
+#### Structure du projet
+- `billing-domain` : Kotlinx Serialization 1.3.3, Coroutines 1.6.2, kotlinx-datetime 0.3.2 et DSL de facturation.
+- `billing-api` : Ktor 2.0.2 (Netty, Resources, ContentNegotiation JSON, CORS, Logback 1.2.11) + endpoint `POST /api/invoices/{clientId}/quick`.
+- `billing-console` : CLI `kotlinx-cli` 0.3.5 utilisant `issueInvoice`.
+- `billing-desktop` : Swing + resume dynamique (coroutines 1.6.2, `Dispatchers.Swing`).
+- `billing-web` : Kotlin/JS IR, kotlinx-html 0.8.0, kotlinx-serialization 1.3.3 pour consommer l API typée.
+- `app` : Android SDK 32 (Core KTX 1.8.0, AppCompat 1.4.2, Lifecycle 2.5.0, coroutines-android 1.6.2) avec bouton « Afficher resume ».
+
+#### Applications et commandes
+- API : `./gradlew :billing-api:run` (Ktor 2.0.2).
+- Web : `./gradlew :billing-web:browserDevelopmentRun` (listes + resume).
+- Console : `./gradlew :billing-console:run --args="create-invoice ..."` (DSL context receiver).
+- Desktop : `./gradlew :billing-desktop:run` (resume et facture demo).
+- Android : URL `http://10.0.2.2:8080`, CRUD client + resume.
+
+#### Nouveautes Kotlin 1.7 exploitees
+- Context receivers (aperçu) : DSL `issueInvoice`.
+- Ktor 2.0.2, kotlinx-datetime 0.3.2, kotlinx-serialization 1.3.3, coroutines 1.6.2.
+- Mise a jour de l ecosysteme AndroidX (Core KTX 1.8.0, Lifecycle 2.5.0).
+
+#### Validation
+1. Lancer `:billing-api:run`.
+2. Console `create-invoice` puis `summary`.
+3. Ouvrir la SPA Kotlin/JS (`browserDevelopmentRun`) et l application desktop pour verifier resume et creation rapide.
+4. Tester le bouton « Afficher resume » sur Android.
+
 ## 2021-12-02 | kotlin-1.6
 
-### Suite d'applications Kotlin pour la facturation (2021)
+### Suite d'applications Kotlin pour la facturation
 Evolution majeure : Kotlin 1.6.0, Android Gradle Plugin 7.0.4 et transformation du projet en monorepo multi-applications (API Ktor, Kotlin/JS, desktop Swing, CLI et Android) autour d un module de domaine commun.
 
 #### Prerequis
@@ -30,7 +66,7 @@ Evolution majeure : Kotlin 1.6.0, Android Gradle Plugin 7.0.4 et transformation 
 #### Nouveautes Kotlin 1.6 exploitees
 - Kotlin 1.6.0, kotlinx-serialization 1.3.1 et coroutines 1.5.2 partagees entre modules.
 - `@JvmInline value class` (`JsonString`), `Flow` expose par `BillingRepository.observeInvoices`.
-- Ecosysteme 2021 (Ktor 1.6.4, kotlinx-cli 0.3.4, kotlinx-html 0.7.3, Logback 1.2.7).
+- Ecosysteme (Ktor 1.6.4, kotlinx-cli 0.3.4, kotlinx-html 0.7.3, Logback 1.2.7).
 
 #### Validation
 1. Lancer `:billing-api:run`.

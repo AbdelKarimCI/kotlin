@@ -9,6 +9,7 @@ import kotlinx.html.ButtonType
 import kotlinx.html.DOMAttributes
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
+import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.dom.append
 import kotlinx.html.h2
@@ -22,11 +23,18 @@ import kotlinx.html.span
 import kotlinx.html.type
 import kotlinx.html.ul
 import kotlinx.html.js.onClickFunction
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLDivElement
 import org.w3c.dom.HTMLInputElement
 
 private val scope = MainScope()
+private val json = Json {
+    ignoreUnknownKeys = true
+    prettyPrint = false
+}
 
 fun main() {
     renderShell()
@@ -37,9 +45,9 @@ private fun renderShell() {
     val savedBaseUrl = window.localStorage.getItem("billingApiBase") ?: "http://localhost:8080"
 
     root.append {
-        h2 { +"Facturation Kotlin – Web (Kotlin/JS)" }
+        h2 { +"Facturation Kotlin - Web (Kotlin/JS)" }
         p {
-            +"Cette interface appelle l'API Kotlin (Ktor) et illustre l'utilisation de fetch/DOM depuis Kotlin/JS."
+            +"Cette interface consomme l'API Kotlin (Ktor 2.0) en utilisant kotlinx.serialization (1.3) et coroutines."
         }
         div {
             span { +"Base API :" }
@@ -48,16 +56,15 @@ private fun renderShell() {
                 value = savedBaseUrl
             }
             button("Tester la connexion", "test-connection") {
-                onClickFunction = {
-                    testConnection()
-                }
+                onClickFunction = { testConnection() }
             }
         }
         hr {}
         div {
-            button("Charger les clients", "load-clients") { onClickFunction = { loadClients() } }
-            button("Charger les produits", "load-products") { onClickFunction = { loadProducts() } }
-            button("Charger les factures", "load-invoices") { onClickFunction = { loadInvoices() } }
+            button("Clients", "load-clients") { onClickFunction = { loadClients() } }
+            button("Produits", "load-products") { onClickFunction = { loadProducts() } }
+            button("Factures", "load-invoices") { onClickFunction = { loadInvoices() } }
+            button("Resume factures", "load-summary") { onClickFunction = { loadSummary() } }
         }
         hr {}
         h3 { +"Clients" }
@@ -66,9 +73,11 @@ private fun renderShell() {
         div { id = "products-container" }
         h3 { +"Factures" }
         div { id = "invoices-container" }
+        h3 { +"Resume" }
+        div { id = "summary-container" }
         hr {}
         p {
-            +"Astuce : lancez d'abord l'API avec `./gradlew :billing-api:run` puis cette interface via `./gradlew :billing-web:browserDevelopmentRun`."
+            +"Astuce : lancez l API via ./gradlew :billing-api:run puis cette interface avec ./gradlew :billing-web:browserDevelopmentRun."
         }
     }
 }
@@ -78,9 +87,7 @@ private fun FlowContent.button(text: String, buttonId: String, block: (DOMAttrib
         type = ButtonType.button
         id = buttonId
         +text
-        if (block != null) {
-            block()
-        }
+        block?.invoke(this)
     }
 }
 
@@ -95,8 +102,8 @@ private fun baseUrl(): String {
 private fun testConnection() {
     scope.launch {
         try {
-            val result = fetchJson("${baseUrl()}/health")
-            renderStatus("Connexion OK : ${(result["status"] as? String) ?: "inconnue"}")
+            val health = getJson<Map<String, String>>("/health")
+            renderStatus("Connexion OK : ${health["status"] ?: "inconnue"}")
         } catch (ex: dynamic) {
             renderStatus("Echec connexion : ${ex.message ?: ex.toString()}")
         }
@@ -105,14 +112,14 @@ private fun testConnection() {
 
 private fun loadClients() {
     scope.launch {
-        renderStatus("Chargement des clients…")
+        renderStatus("Chargement des clients...")
         try {
-            val data = fetchJson("${baseUrl()}/api/clients")
-            val clients = data.unsafeCast<Array<dynamic>>()
-            renderList("clients-container", clients.map {
-                "${it.fullName} • ${it.email} (${it.address ?: "adresse inconnue"})"
-            })
-            renderStatus("Clients chargés (${clients.size}).")
+            val clients = getJson<List<ClientDto>>("/api/clients")
+            renderList(
+                "clients-container",
+                clients.map { "${it.fullName} | ${it.email} (${it.address ?: "adresse inconnue"})" }
+            )
+            renderStatus("Clients charges (${clients.size}).")
         } catch (ex: dynamic) {
             renderStatus("Impossible de charger les clients : ${ex.message ?: ex.toString()}")
         }
@@ -121,14 +128,14 @@ private fun loadClients() {
 
 private fun loadProducts() {
     scope.launch {
-        renderStatus("Chargement des produits…")
+        renderStatus("Chargement des produits...")
         try {
-            val data = fetchJson("${baseUrl()}/api/products")
-            val products = data.unsafeCast<Array<dynamic>>()
-            renderList("products-container", products.map {
-                "${it.name} • ${it.unitPrice} ${it.currency} (TVA ${(it.vatRate as Double) * 100} %)"
-            })
-            renderStatus("Produits chargés (${products.size}).")
+            val products = getJson<List<ProductDto>>("/api/products")
+            renderList(
+                "products-container",
+                products.map { "${it.name} | ${it.unitPrice} ${it.currency} (TVA ${it.vatRate * 100} %)" }
+            )
+            renderStatus("Produits charges (${products.size}).")
         } catch (ex: dynamic) {
             renderStatus("Impossible de charger les produits : ${ex.message ?: ex.toString()}")
         }
@@ -137,23 +144,37 @@ private fun loadProducts() {
 
 private fun loadInvoices() {
     scope.launch {
-        renderStatus("Chargement des factures…")
+        renderStatus("Chargement des factures...")
         try {
-            val data = fetchJson("${baseUrl()}/api/invoices")
-            val invoices = data.unsafeCast<Array<dynamic>>()
-            renderList("invoices-container", invoices.map { item ->
-                val invoice = item.invoice
-                val client = item.client
-                val details = invoice.details.unsafeCast<Array<dynamic>>().joinToString { detail ->
-                    val productId = detail.productId as String
-                    val quantity = detail.quantity as Int
-                    "$productId x$quantity -> ${detail.lineTotalIncludingVat}"
+            val invoices = getJson<List<InvoiceWithClientDto>>("/api/invoices")
+            renderList(
+                "invoices-container",
+                invoices.map { entry ->
+                    val details = entry.invoice.details.joinToString { detail ->
+                        "${detail.productId} x${detail.quantity} -> ${detail.lineTotalIncludingVat}"
+                    }
+                    "${entry.invoice.id} | ${entry.client.fullName} | ${entry.invoice.totalIncludingVat} ${entry.invoice.currency} | ${entry.invoice.status} | $details"
                 }
-                "${invoice.id} • ${client.fullName} • ${invoice.totalIncludingVat} ${invoice.currency} • ${invoice.status} | $details"
-            })
-            renderStatus("Factures chargées (${invoices.size}).")
+            )
+            renderStatus("Factures charges (${invoices.size}).")
         } catch (ex: dynamic) {
             renderStatus("Impossible de charger les factures : ${ex.message ?: ex.toString()}")
+        }
+    }
+}
+
+private fun loadSummary() {
+    scope.launch {
+        renderStatus("Chargement du resume...")
+        try {
+            val summary = getJson<List<InvoiceSummaryDto>>("/api/invoices/summary/status")
+            renderList(
+                "summary-container",
+                summary.map { "${it.status} | ${it.count} facture(s) | ${it.totalIncludingVat} EUR" }
+            )
+            renderStatus("Resume mis a jour.")
+        } catch (ex: dynamic) {
+            renderStatus("Impossible de charger le resume : ${ex.message ?: ex.toString()}")
         }
     }
 }
@@ -189,11 +210,61 @@ private fun renderStatus(message: String) {
     }
 }
 
-private suspend fun fetchJson(url: String): dynamic {
-    val response = window.fetch(url).await()
+private suspend inline fun <reified T> getJson(path: String): T {
+    val response = window.fetch("${baseUrl()}$path").await()
     if (!response.ok) {
         val errorText = response.text().await()
         throw RuntimeException("HTTP ${response.status}: $errorText")
     }
-    return response.json().await()
+    val payload = response.text().await()
+    return json.decodeFromString(payload)
 }
+
+@Serializable
+private data class ClientDto(
+    val id: String,
+    val fullName: String,
+    val email: String,
+    val address: String? = null
+)
+
+@Serializable
+private data class ProductDto(
+    val id: String,
+    val name: String,
+    val unitPrice: Double,
+    val currency: String,
+    val vatRate: Double
+)
+
+@Serializable
+private data class InvoiceDetailDto(
+    val lineId: String,
+    val productId: String,
+    val quantity: Int,
+    val lineTotalIncludingVat: Double
+)
+
+@Serializable
+private data class InvoiceDto(
+    val id: String,
+    val issuedOn: String,
+    val dueOn: String,
+    val currency: String,
+    val status: String,
+    val totalIncludingVat: Double,
+    val details: List<InvoiceDetailDto>
+)
+
+@Serializable
+private data class InvoiceWithClientDto(
+    val invoice: InvoiceDto,
+    val client: ClientDto
+)
+
+@Serializable
+private data class InvoiceSummaryDto(
+    val status: String,
+    val count: Int,
+    val totalIncludingVat: Double
+)
