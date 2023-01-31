@@ -80,11 +80,15 @@ fun Application.module() {
 
     routing {
         get("/") {
-            call.respondText("Billing API (Ktor 2.0)", ContentType.Text.Plain)
+            call.respondText("Billing API (Ktor 2.2, Kotlin 1.8)", ContentType.Text.Plain)
         }
 
         get("/health") {
-            call.respond(mapOf("status" to "ok", "modules" to listOf("clients", "products", "invoices")))
+            call.respond(mapOf("status" to "ok", "modules" to listOf("clients", "products", "invoices", "details")))
+        }
+
+        get("/api/snapshot") {
+            call.respond(service.snapshot())
         }
 
         route("/api/clients") {
@@ -167,6 +171,34 @@ fun Application.module() {
             delete("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
                 val deleted = service.removeInvoice(id)
+                call.respond(if (deleted) NoContent else NotFound)
+            }
+        }
+
+        route("/api/details") {
+            get {
+                val invoiceId = call.request.queryParameters["invoiceId"]?.takeIf { it.isNotBlank() }
+                call.respond(service.listDetails(invoiceId))
+            }
+            get("/{lineId}") {
+                val lineId = call.parameters["lineId"] ?: error("Identifiant de ligne requis")
+                val detail = service.getDetail(lineId) ?: throw NoSuchElementException("Ligne $lineId introuvable")
+                call.respond(detail)
+            }
+            post {
+                val payload = call.receiveValidated<InvoiceDetailPayload>()
+                val saved = service.saveDetail(payload.toDetail())
+                call.respond(HttpStatusCode.Created, saved)
+            }
+            put("/{lineId}") {
+                val lineId = call.parameters["lineId"] ?: error("Identifiant de ligne requis")
+                val payload = call.receiveValidated<InvoiceDetailPayload>()
+                val saved = service.saveDetail(payload.toDetail(lineId))
+                call.respond(saved)
+            }
+            delete("/{lineId}") {
+                val lineId = call.parameters["lineId"] ?: error("Identifiant de ligne requis")
+                val deleted = service.removeDetail(lineId)
                 call.respond(if (deleted) NoContent else NotFound)
             }
         }
@@ -257,6 +289,31 @@ data class QuickInvoiceLinePayload(
     val quantity: Int,
     val discount: Double = 0.0
 )
+
+@Serializable
+data class InvoiceDetailPayload(
+    val lineId: String? = null,
+    val invoiceId: String,
+    val productId: String,
+    val quantity: Int,
+    val unitPrice: Double,
+    val discount: Double = 0.0,
+    val vatRate: Double = 0.2
+) {
+    fun toDetail(forcedLineId: String? = null): InvoiceDetail {
+        require(invoiceId.isNotBlank()) { "invoiceId requis" }
+        require(quantity > 0) { "La quantite doit etre positive." }
+        return InvoiceDetail(
+            lineId = forcedLineId ?: (lineId ?: ""),
+            invoiceId = invoiceId,
+            productId = productId,
+            quantity = quantity,
+            unitPrice = unitPrice,
+            discount = discount,
+            vatRate = vatRate
+        )
+    }
+}
 
 @Serializable
 data class InvoiceDraftPayload(

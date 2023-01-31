@@ -2,6 +2,43 @@
 
 Ce document restitue, pour chaque commit du depot `kotlin`, le contenu du README tel qu il existait a cette revision.
 
+## 2023-01-30 | kotlin-1.8
+
+### Suite d'applications Kotlin pour la facturation
+Migration vers Kotlin 1.8.0, Ktor 2.2.2, Android Gradle Plugin 7.4.0 et nouvelles fonctionnalites CRUD (API de lignes, formulaires web/desktop/Android, CLI elargie).
+
+#### Prerequis
+- JDK 11, Gradle 7.4 / Android Studio Flamingo.
+- Android SDK 33 (API 21 mini), Node.js 16+ pour Kotlin/JS.
+
+#### Structure du projet
+- `billing-domain` : Serialization 1.4.1, Coroutines 1.6.4, kotlinx-datetime 0.4.0, repository + DSL `issueInvoice`.
+- `billing-api` : Ktor 2.2.2, endpoints `/api/clients`, `/api/products`, `/api/invoices`, `/api/details`, `GET /api/snapshot`, plugins CORS/StatusPages.
+- `billing-console` : sous-commandes CRUD (`client-crud`, `product-crud`, `invoice-update`, `detail-crud`), usage de `enumEntries()` et `InvoiceStatus.entries`.
+- `billing-desktop` : onglets Swing avec formulaires modaux (clients, produits, factures, lignes) et resume en temps reel.
+- `billing-web` : SPA Kotlin/JS IR (kotlinx-html 0.8.0, coroutines 1.6.4, serialization 1.4.1) avec formulaires CRUD et `fetch` JSON.
+- `app` : Android compile/target 33 (Core KTX 1.9.0, AppCompat 1.6.0, Lifecycle 2.5.1, coroutines-android 1.6.4) avec modes Clients/Produits/Factures et dialogues CRUD.
+
+#### Applications et commandes
+- API : `./gradlew :billing-api:run` -> `http://localhost:8080` (`/api/details`, `/api/invoices/summary/status`, `/api/snapshot`).
+- Web : `./gradlew :billing-web:browserDevelopmentRun` (tests de sante + formulaires).
+- Console : `./gradlew :billing-console:run --args="client-crud --action CREATE --name Demo --email demo@example.com"`.
+- Desktop : `./gradlew :billing-desktop:run` (boutons Rafraichir, Ajouter, Mettre a jour, Ajouter ligne, Supprimer ligne).
+- Android : base URL `http://10.0.2.2:8080`, boutons de mode et boites de dialogue CRUD.
+
+#### Nouveautes Kotlin 1.8 exploitees
+- Context receivers stables dans le DSL `issueInvoice`.
+- `enumEntries()` et `Enum.entries` dans la CLI/desktop.
+- Ktor 2.2.2, kotlinx-datetime 0.4.0, serialization 1.4.1, coroutines 1.6.4.
+- `LocalDate` (desugaring) pour Android, `MutableStateFlow` et recalcul automatique des totaux.
+
+#### Validation
+1. Lancer `:billing-api:run`.
+2. `detail-crud` (CLI) pour ajouter une ligne puis `summary`.
+3. `browserDevelopmentRun` pour verifier les formulaires web.
+4. Desktop Swing : creation/suppression de lignes.
+5. Application Android : modes Produits/Factures et dialogues CRUD.
+
 ## 2022-06-15 | kotlin-1.7
 
 ### Suite d'applications Kotlin pour la facturation

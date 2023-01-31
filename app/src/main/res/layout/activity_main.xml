@@ -21,6 +21,36 @@
         android:inputType="text"
         android:maxLines="1" />
 
+    <LinearLayout
+        android:id="@+id/modeButtons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="horizontal"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <Button
+            android:id="@+id/clientsModeButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/clients" />
+
+        <Button
+            android:id="@+id/productsModeButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/products" />
+
+        <Button
+            android:id="@+id/invoicesModeButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/invoices" />
+    </LinearLayout>
+
     <Button
         android:id="@+id/refreshButton"
         android:layout_width="wrap_content"
@@ -122,4 +152,33 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="8dp"
         android:text="@string/summary" />
+
+    <LinearLayout
+        android:id="@+id/extraActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="horizontal"
+        android:paddingTop="8dp">
+
+        <Button
+            android:id="@+id/productActionsButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/product_actions" />
+
+        <Button
+            android:id="@+id/invoiceActionsButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/invoice_actions" />
+
+        <Button
+            android:id="@+id/detailActionsButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/detail_actions" />
+    </LinearLayout>
 </LinearLayout>

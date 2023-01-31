@@ -14,4 +14,10 @@
     <string name="empty_list">Aucun client</string>
     <string name="loading">Chargement...</string>
     <string name="error_prefix">Erreur</string>
+    <string name="clients">Clients</string>
+    <string name="products">Produits</string>
+    <string name="invoices">Factures</string>
+    <string name="product_actions">Produit (CRUD)</string>
+    <string name="invoice_actions">Facture (CRUD)</string>
+    <string name="detail_actions">Ligne (CRUD)</string>
 </resources>

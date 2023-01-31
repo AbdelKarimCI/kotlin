@@ -2,6 +2,43 @@
 
 يوثق هذا المستند محتوى ملف README لكل التزام في مستودع `kotlin` كما كان في تلك المراجعة.
 
+## 2023-01-30 | kotlin-1.8
+
+### حزمة تطبيقات الفوترة بكوتلن
+تمت الترقية إلى Kotlin 1.8.0 وKtor 2.2.2 وAndroid Gradle Plugin 7.4.0. أضافت هذه النسخة تغطية CRUD كاملة (بما في ذلك تفاصيل الفواتير) على واجهات REST وواجهة الأوامر وواجهات الويب وسطح المكتب وتطبيق Android.
+
+#### المتطلبات المسبقة
+- تثبيت JDK 11 وGradle 7.4 أو Android Studio Flamingo.
+- Android SDK 33 (API 21 وأعلى) وNode.js 16 أو أحدث من أجل Kotlin/JS.
+
+#### بنية المشروع
+- `billing-domain`: يعتمد على Serialization 1.4.1 وCoroutines 1.6.4 وkotlinx-datetime 0.4.0 مع مستودع في الذاكرة وDSL `issueInvoice`.
+- `billing-api`: مبني على Ktor 2.2.2 (إدارة العملاء والمنتجات والفواتير، المسارات `/api/details` و`/api/snapshot` وملخص الحالة وDSL الفاتورة السريعة).
+- `billing-console`: أوامر CRUD جديدة (`client-crud`, `product-crud`, `invoice-update`, `invoice-delete`, `invoice-details`, `detail-crud`) باستخدام `enumEntries()` و`InvoiceStatus.entries`.
+- `billing-desktop`: واجهة Swing بنوافذ حوارية لكل عمليات CRUD، مع ذاكرة مؤقتة للاختيارات وملخص حي.
+- `billing-web`: تطبيق Kotlin/JS IR (kotlinx-html 0.8.0، coroutines 1.6.4، serialization 1.4.1) مع نماذج CRUD عبر استدعاءات fetch.
+- `app`: تطبيق Android (compile/target 33، Core KTX 1.9.0، AppCompat 1.6.0، Lifecycle 2.5.1، coroutines-android 1.6.4) مع أوضاع متعددة الكيانات وحوارات CRUD.
+
+#### التطبيقات والأوامر
+- API: تنفيذ `./gradlew :billing-api:run` (الخادم على `http://localhost:8080`، المسارات `GET /api/health`, `/api/details`, `/api/invoices/summary/status`, `/api/snapshot`).
+- الويب: `./gradlew :billing-web:browserDevelopmentRun` (اختبار الحالة وتشغيل النماذج).
+- سطر الأوامر: `./gradlew :billing-console:run --args="client-crud --action CREATE --name Demo --email demo@example.com"`.
+- سطح المكتب: `./gradlew :billing-desktop:run` (أزرار التحديث/الإضافة/التعديل/الحذف وإدارة تفاصيل الفواتير).
+- Android: استخدام عنوان الأساس `http://10.0.2.2:8080` مع أزرار التغيير بين الأوضاع وحوارات CRUD لكل كيان.
+
+#### أبرز ما في Kotlin 1.8
+- استقرار الـ context receivers داخل DSL المشترك `issueInvoice`.
+- استعمال `enumEntries()` و`Enum.entries` في تدفقات العمل الخاصة بالواجهة النصية وسطح المكتب.
+- تحديث Ktor 2.2.2 وkotlinx-datetime 0.4.0 وkotlinx-serialization 1.4.1 وcoroutines 1.6.4.
+- اعتماد `LocalDate` (مع desugaring) على Android و`MutableStateFlow` لحساب الإجماليات بصورة آنية.
+
+#### التحقق
+1. تشغيل `:billing-api:run`.
+2. استخدام أمر CLI `detail-crud` لإضافة سطر ثم `summary`.
+3. تشغيل `browserDevelopmentRun` لاختبار النماذج على الويب.
+4. في سطح المكتب (Swing): إضافة/حذف تفاصيل الفاتورة.
+5. في Android: التبديل بين أوضاع المنتجات/الفواتير وتجربة حوارات CRUD.
+
 ## 2022-06-15 | kotlin-1.7
 
 ### حزمة تطبيقات كوتلن للفوترة (2022)

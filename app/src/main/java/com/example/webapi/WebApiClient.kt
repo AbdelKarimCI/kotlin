@@ -143,6 +143,28 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
         requestArray("GET", "api/invoices/summary/status", null) { it.toInvoiceSummary() }
     // endregion
 
+    // region Invoice details
+    fun listInvoiceDetails(invoiceId: String? = null): List<InvoiceDetailDto> {
+        val path = if (invoiceId.isNullOrBlank()) {
+            "api/details"
+        } else {
+            "api/details?invoiceId=$invoiceId"
+        }
+        return requestArray("GET", path, null) { it.toInvoiceDetail() }
+    }
+
+    fun upsertInvoiceDetail(dto: InvoiceDetailDto): InvoiceDetailDto =
+        requestObject(
+            if (dto.lineId.isNullOrBlank()) "POST" else "PUT",
+            if (dto.lineId.isNullOrBlank()) "api/details" else "api/details/${dto.lineId}",
+            dto.toJson()
+        )?.toInvoiceDetail() ?: dto
+
+    fun deleteInvoiceDetail(lineId: String) {
+        requestRaw("DELETE", "api/details/$lineId", null)
+    }
+    // endregion
+
     private fun requestObject(method: String, relativePath: String, body: JSONObject?): JSONObject? {
         val response = requestRaw(method, relativePath, body)
         return response.takeUnlessBlank()?.let { JSONObject(it) }

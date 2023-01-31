@@ -41,6 +41,9 @@ class BillingService(
     suspend fun saveDetail(detail: InvoiceDetail): InvoiceDetail =
         repository.upsertInvoiceDetail(detail)
 
+    suspend fun getDetail(lineId: String): InvoiceDetail? =
+        repository.getInvoiceDetail(lineId)
+
     suspend fun removeDetail(lineId: String): Boolean = repository.deleteInvoiceDetail(lineId)
 
     fun observeInvoices(): Flow<List<InvoiceWithClient>> =
