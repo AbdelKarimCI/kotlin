@@ -76,7 +76,7 @@ suspend fun issueInvoice(
     clientId: String,
     currency: String = "EUR",
     builder: InvoiceDraftBuilder.() -> Unit
-): InvoiceWithClient {
+): BillingResult<InvoiceWithClient> {
     val draft = InvoiceDraftBuilder(defaultCurrency = currency).apply(builder).build(clientId)
     return createInvoice(
         clientId = draft.clientId,

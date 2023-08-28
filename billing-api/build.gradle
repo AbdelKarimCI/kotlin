@@ -5,8 +5,8 @@ plugins {
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 application {
@@ -28,15 +28,18 @@ dependencies {
     implementation "io.ktor:ktor-server-call-logging-jvm:${rootProject.ext.ktor_version}"
     implementation "io.ktor:ktor-server-status-pages-jvm:${rootProject.ext.ktor_version}"
     implementation "io.ktor:ktor-server-resources-jvm:${rootProject.ext.ktor_version}"
-    implementation "ch.qos.logback:logback-classic:1.4.5"
+    implementation "io.ktor:ktor-server-openapi:${rootProject.ext.ktor_version}"
+    implementation "io.ktor:ktor-server-swagger:${rootProject.ext.ktor_version}"
+    implementation "ch.qos.logback:logback-classic:1.4.11"
 
     testImplementation "io.ktor:ktor-server-tests-jvm:${rootProject.ext.ktor_version}"
+    testImplementation "io.ktor:ktor-client-content-negotiation:${rootProject.ext.ktor_version}"
+    testImplementation "io.ktor:ktor-client-cio:${rootProject.ext.ktor_version}"
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
 }
 
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
     kotlinOptions {
-        jvmTarget = "11"
-        freeCompilerArgs += "-Xcontext-receivers"
+        jvmTarget = "17"
     }
 }

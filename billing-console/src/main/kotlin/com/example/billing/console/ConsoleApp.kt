@@ -1,5 +1,6 @@
 package com.example.billing.console
 
+import com.example.billing.domain.BillingResult
 import com.example.billing.domain.BillingService
 import com.example.billing.domain.Client
 import com.example.billing.domain.Invoice
@@ -55,6 +56,24 @@ fun main(args: Array<String>) {
     }
 }
 
+private fun printValidationErrors(errors: List<String>) {
+    println("Erreurs :")
+    errors.forEach { println(" - $it") }
+}
+
+private inline fun <T> BillingResult<T>.showCliOutcome(
+    notFoundMessage: String,
+    crossinline onSuccess: (T) -> Unit = {},
+    noinline onDeleted: (() -> Unit)? = null
+) {
+    when (this) {
+        is BillingResult.Success -> onSuccess(value)
+        is BillingResult.Invalid -> printValidationErrors(reasons)
+        BillingResult.NotFound -> println(notFoundMessage)
+        BillingResult.Deleted -> onDeleted?.invoke() ?: println("Opération effectuée.")
+    }
+}
+
 private class ClientsCommand(
     private val service: BillingService
 ) : kotlinx.cli.Subcommand("clients", "Liste les clients disponibles") {
@@ -94,7 +113,7 @@ private class ClientCrudCommand(
             ClientAction.CREATE -> {
                 val name = fullName ?: error("Nom complet requis (--name).")
                 val mail = email ?: error("Email requis (--email).")
-                val saved = service.saveClient(
+                service.saveClient(
                     Client(
                         id = id.orEmpty(),
                         fullName = name,
@@ -103,45 +122,49 @@ private class ClientCrudCommand(
                         phone = phone,
                         notes = notes
                     )
-                )
-                println("Client créé : ${saved.id} (${saved.fullName})")
+                ).showCliOutcome("Impossible de créer le client.") { saved ->
+                    println("Client créé : ${saved.id} (${saved.fullName})")
+                }
             }
             ClientAction.UPDATE -> {
                 val clientId = id ?: error("Identifiant requis (--id) pour la mise à jour.")
-                val existing = service.getClient(clientId)
-                    ?: error("Client $clientId introuvable.")
-                val updated = existing.copy(
-                    fullName = fullName ?: existing.fullName,
-                    email = email ?: existing.email,
-                    address = address ?: existing.address,
-                    phone = phone ?: existing.phone,
-                    notes = notes ?: existing.notes
+                var current: Client? = null
+                service.getClient(clientId).showCliOutcome("Client $clientId introuvable.") { existing ->
+                    current = existing
+                }
+                val base = current ?: return@runBlocking
+                val updated = base.copy(
+                    fullName = fullName ?: base.fullName,
+                    email = email ?: base.email,
+                    address = address ?: base.address,
+                    phone = phone ?: base.phone,
+                    notes = notes ?: base.notes
                 )
-                service.saveClient(updated)
-                println("Client mis à jour : ${updated.id} (${updated.fullName})")
+                service.saveClient(updated).showCliOutcome("Client $clientId introuvable.") {
+                    println("Client mis à jour : ${updated.id} (${updated.fullName})")
+                }
             }
             ClientAction.DELETE -> {
                 val clientId = id ?: error("Identifiant requis (--id) pour la suppression.")
-                val deleted = service.removeClient(clientId)
-                println(
-                    if (deleted) "Client $clientId supprimé."
-                    else "Client $clientId introuvable."
+                service.removeClient(clientId).showCliOutcome(
+                    notFoundMessage = "Client $clientId introuvable.",
+                    onDeleted = { println("Client $clientId supprimé.") }
                 )
             }
             ClientAction.SHOW -> {
                 val clientId = id ?: error("Identifiant requis (--id).")
-                val client = service.getClient(clientId)
-                    ?: error("Client $clientId introuvable.")
-                println(
-                    """
-                    |Client ${client.id}
-                    | Nom    : ${client.fullName}
-                    | Email  : ${client.email}
-                    | Adresse: ${client.address ?: "-"}
-                    | Téléphone: ${client.phone ?: "-"}
-                    | Notes  : ${client.notes ?: "-"}
-                    """.trimMargin()
-                )
+                service.getClient(clientId).showCliOutcome("Client $clientId introuvable.") { client ->
+                    println(
+                        """
+                        |Client ${client.id}
+                        | Nom    : ${client.fullName}
+                        | Email  : ${client.email}
+                        | Adresse: ${client.address ?: "-"}
+                        | Téléphone: ${client.phone ?: "-"}
+                        | Notes  : ${client.notes ?: "-"}
+                        """.trimMargin()
+                    )
+                }
             }
         }
     }
@@ -187,7 +210,7 @@ private class ProductCrudCommand(
             ProductAction.CREATE -> {
                 val productName = name ?: error("Nom requis (--name).")
                 val unitPrice = price ?: error("Prix requis (--price).")
-                val saved = service.saveProduct(
+                service.saveProduct(
                     Product(
                         id = id.orEmpty(),
                         name = productName,
@@ -197,46 +220,50 @@ private class ProductCrudCommand(
                         description = description,
                         isActive = activeOption ?: true
                     )
-                )
-                println("Produit créé : ${saved.id} (${saved.name})")
+                ).showCliOutcome("Impossible de créer le produit.") { saved ->
+                    println("Produit créé : ${saved.id} (${saved.name})")
+                }
             }
             ProductAction.UPDATE -> {
                 val productId = id ?: error("Identifiant requis (--id) pour la mise à jour.")
-                val existing = service.getProduct(productId)
-                    ?: error("Produit $productId introuvable.")
-                val updated = existing.copy(
-                    name = name ?: existing.name,
-                    unitPrice = price ?: existing.unitPrice,
-                    currency = currencyOption ?: existing.currency,
-                    vatRate = vatRateOption ?: existing.vatRate,
-                    description = description ?: existing.description,
-                    isActive = activeOption ?: existing.isActive
+                var current: Product? = null
+                service.getProduct(productId).showCliOutcome("Produit $productId introuvable.") { existing ->
+                    current = existing
+                }
+                val base = current ?: return@runBlocking
+                val updated = base.copy(
+                    name = name ?: base.name,
+                    unitPrice = price ?: base.unitPrice,
+                    currency = currencyOption ?: base.currency,
+                    vatRate = vatRateOption ?: base.vatRate,
+                    description = description ?: base.description,
+                    isActive = activeOption ?: base.isActive
                 )
-                service.saveProduct(updated)
-                println("Produit mis à jour : ${updated.id} (${updated.name})")
+                service.saveProduct(updated).showCliOutcome("Produit $productId introuvable.") {
+                    println("Produit mis à jour : ${updated.id} (${updated.name})")
+                }
             }
             ProductAction.DELETE -> {
                 val productId = id ?: error("Identifiant requis (--id) pour la suppression.")
-                val deleted = service.removeProduct(productId)
-                println(
-                    if (deleted) "Produit $productId supprimé."
-                    else "Produit $productId introuvable."
+                service.removeProduct(productId).showCliOutcome(
+                    notFoundMessage = "Produit $productId introuvable.",
+                    onDeleted = { println("Produit $productId supprimé.") }
                 )
             }
             ProductAction.SHOW -> {
                 val productId = id ?: error("Identifiant requis (--id).")
-                val product = service.getProduct(productId)
-                    ?: error("Produit $productId introuvable.")
-                println(
-                    """
-                    |Produit ${product.id}
-                    | Nom     : ${product.name}
-                    | Prix    : ${product.unitPrice} ${product.currency}
-                    | TVA     : ${product.vatRate}
-                    | Actif   : ${product.isActive}
-                    | Description : ${product.description ?: "-"}
-                    """.trimMargin()
-                )
+                service.getProduct(productId).showCliOutcome("Produit $productId introuvable.") { product ->
+                    println(
+                        """
+                        |Produit ${product.id}
+                        | Nom     : ${product.name}
+                        | Prix    : ${product.unitPrice} ${product.currency}
+                        | TVA     : ${product.vatRate}
+                        | Actif   : ${product.isActive}
+                        | Description : ${product.description ?: "-"}
+                        """.trimMargin()
+                    )
+                }
             }
         }
     }
@@ -274,16 +301,21 @@ private class InvoiceUpdateCommand(
     private val notes by option(ArgType.String, fullName = "notes", description = "Notes libres")
 
     override fun execute() = runBlocking {
-        val existing = service.getInvoice(id)?.invoice ?: error("Facture $id introuvable.")
-        val updated = existing.copy(
-            status = status ?: existing.status,
-            currency = currency ?: existing.currency,
-            issuedOn = issuedOn ?: existing.issuedOn,
-            dueOn = dueOn ?: existing.dueOn,
-            notes = notes ?: existing.notes
+        var current: Invoice? = null
+        service.getInvoice(id).showCliOutcome("Facture $id introuvable.") { invoiceWithClient ->
+            current = invoiceWithClient.invoice
+        }
+        val base = current ?: return@runBlocking
+        val updated = base.copy(
+            status = status ?: base.status,
+            currency = currency ?: base.currency,
+            issuedOn = issuedOn ?: base.issuedOn,
+            dueOn = dueOn ?: base.dueOn,
+            notes = notes ?: base.notes
         )
-        val saved = service.saveInvoice(updated)
-        println("Facture ${saved.invoice.id} mise à jour : statut ${saved.invoice.status}, devise ${saved.invoice.currency}")
+        service.saveInvoice(updated).showCliOutcome("Facture $id introuvable.") { saved ->
+            println("Facture ${saved.invoice.id} mise à jour : statut ${saved.invoice.status}, devise ${saved.invoice.currency}")
+        }
     }
 }
 
@@ -294,8 +326,10 @@ private class InvoiceDeleteCommand(
     private val id by option(ArgType.String, fullName = "id", description = "Identifiant de la facture").required()
 
     override fun execute() = runBlocking {
-        val deleted = service.removeInvoice(id)
-        println(if (deleted) "Facture $id supprimée." else "Facture $id introuvable.")
+        service.removeInvoice(id).showCliOutcome(
+            notFoundMessage = "Facture $id introuvable.",
+            onDeleted = { println("Facture $id supprimée.") }
+        )
     }
 }
 
@@ -345,47 +379,46 @@ private class InvoiceDetailCrudCommand(
                 val invoice = invoiceId ?: error("Identifiant facture requis (--invoice).")
                 val product = productId ?: error("Produit requis (--product).")
                 val qty = quantity ?: error("Quantité requise (--qty).")
-                val productRef = service.getProduct(product)
-                    ?: error("Produit $product introuvable.")
-                service.getInvoice(invoice) ?: error("Facture $invoice introuvable.")
-                val saved = service.saveDetail(
+                service.saveDetail(
                     InvoiceDetail(
                         lineId = lineId.orEmpty(),
                         invoiceId = invoice,
                         productId = product,
                         quantity = qty,
-                        unitPrice = unitPrice ?: productRef.unitPrice,
+                        unitPrice = unitPrice ?: 0.0,
                         discount = discount ?: 0.0,
-                        vatRate = vatRate ?: productRef.vatRate
+                        vatRate = vatRate ?: 0.0
                     )
-                )
-                println("Ligne créée : ${saved.lineId} -> total ${saved.lineTotalIncludingVat}")
+                ).showCliOutcome("Impossible de créer la ligne.") { saved ->
+                    println("Ligne créée : ${saved.lineId} -> total ${saved.lineTotalIncludingVat}")
+                }
             }
             DetailAction.UPDATE -> {
                 val id = lineId ?: error("Identifiant de ligne requis (--line).")
-                val existing = service.getDetail(id) ?: error("Ligne $id introuvable.")
-                val newProductId = productId ?: existing.productId
-                val productRef = if (newProductId != existing.productId || unitPrice == null || vatRate == null) {
-                    service.getProduct(newProductId) ?: error("Produit $newProductId introuvable.")
-                } else {
-                    null
+                var current: InvoiceDetail? = null
+                service.getDetail(id).showCliOutcome("Ligne $id introuvable.") { existing ->
+                    current = existing
                 }
-                val saved = service.saveDetail(
-                    existing.copy(
-                        invoiceId = invoiceId ?: existing.invoiceId,
-                        productId = newProductId,
-                        quantity = quantity ?: existing.quantity,
-                        unitPrice = unitPrice ?: productRef?.unitPrice ?: existing.unitPrice,
-                        discount = discount ?: existing.discount,
-                        vatRate = vatRate ?: productRef?.vatRate ?: existing.vatRate
-                    )
+                val base = current ?: return@runBlocking
+                val newProductId = productId ?: base.productId
+                val updated = base.copy(
+                    invoiceId = invoiceId ?: base.invoiceId,
+                    productId = newProductId,
+                    quantity = quantity ?: base.quantity,
+                    unitPrice = unitPrice ?: if (newProductId != base.productId) 0.0 else base.unitPrice,
+                    discount = discount ?: base.discount,
+                    vatRate = vatRate ?: if (newProductId != base.productId) 0.0 else base.vatRate
                 )
-                println("Ligne mise à jour : ${saved.lineId} -> total ${saved.lineTotalIncludingVat}")
+                service.saveDetail(updated).showCliOutcome("Ligne $id introuvable.") { saved ->
+                    println("Ligne mise à jour : ${saved.lineId} -> total ${saved.lineTotalIncludingVat}")
+                }
             }
             DetailAction.DELETE -> {
                 val id = lineId ?: error("Identifiant de ligne requis (--line).")
-                val deleted = service.removeDetail(id)
-                println(if (deleted) "Ligne $id supprimée." else "Ligne $id introuvable.")
+                service.removeDetail(id).showCliOutcome(
+                    notFoundMessage = "Ligne $id introuvable.",
+                    onDeleted = { println("Ligne $id supprimée.") }
+                )
             }
         }
     }
@@ -439,7 +472,7 @@ private class CreateInvoiceCommand(
             line.map { parseLine(it) }
         }
 
-        val invoice = with(service) {
+        val result = with(service) {
             issueInvoice(clientId, currency = currency) {
                 this.status = this@CreateInvoiceCommand.status
                 issuedOn = issueDate
@@ -451,14 +484,16 @@ private class CreateInvoiceCommand(
             }
         }
 
-        println("Facture cree : ${invoice.invoice.id}")
-        println(" Client : ${invoice.client.fullName}")
-        println(" Statut : ${invoice.invoice.status}")
-        println(" Emise le : ${invoice.invoice.issuedOn}")
-        println(" Echeance : ${invoice.invoice.dueOn}")
-        println(" Total TTC : ${invoice.invoice.totalIncludingVat} ${invoice.invoice.currency}")
-        invoice.invoice.details.forEach { detail ->
-            println("   - ${detail.productId} x${detail.quantity} -> ${detail.lineTotalIncludingVat} ${invoice.invoice.currency}")
+        result.showCliOutcome("Client $clientId introuvable.") { invoice ->
+            println("Facture créée : ${invoice.invoice.id}")
+            println(" Client : ${invoice.client.fullName}")
+            println(" Statut : ${invoice.invoice.status}")
+            println(" Émise le : ${invoice.invoice.issuedOn}")
+            println(" Échéance : ${invoice.invoice.dueOn}")
+            println(" Total TTC : ${invoice.invoice.totalIncludingVat} ${invoice.invoice.currency}")
+            invoice.invoice.details.forEach { detail ->
+                println("   - ${detail.productId} x${detail.quantity} -> ${detail.lineTotalIncludingVat} ${invoice.invoice.currency}")
+            }
         }
     }
 

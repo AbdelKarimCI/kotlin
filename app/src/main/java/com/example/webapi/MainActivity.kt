@@ -623,7 +623,25 @@ class MainActivity : AppCompatActivity() {
     private fun ApiException.userFacingMessage(): String {
         val raw = message ?: return "Erreur inconnue"
         return try {
-            JSONObject(raw).optString("error", raw)
+            val payload = JSONObject(raw)
+            when {
+                payload.has("errors") -> {
+                    payload.optJSONArray("errors")?.let { array ->
+                        if (array.length() == 0) {
+                            payload.optString("errors", raw)
+                        } else {
+                            buildString {
+                                for (index in 0 until array.length()) {
+                                    if (index > 0) append('\n')
+                                    append(array.optString(index, "Erreur inconnue"))
+                                }
+                            }
+                        }
+                    } ?: payload.optString("errors", raw)
+                }
+                payload.has("error") -> payload.optString("error", raw)
+                else -> raw
+            }
         } catch (_: Exception) {
             raw
         }

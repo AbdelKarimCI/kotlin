@@ -1,11 +1,13 @@
 package com.example.billing.desktop
 
+import com.example.billing.domain.BillingResult
 import com.example.billing.domain.BillingService
 import com.example.billing.domain.Client
 import com.example.billing.domain.InvoiceDetail
 import com.example.billing.domain.InvoiceStatus
 import com.example.billing.domain.InvoiceWithClient
 import com.example.billing.domain.Product
+import com.example.billing.domain.valueOrThrow
 import com.example.billing.domain.issueInvoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -190,7 +192,7 @@ class BillingDesktopWindow(
                             phone = phoneField.text.trim().ifBlank { null },
                             notes = notesField.text.trim().ifBlank { null }
                         )
-                    )
+                    ).valueOrThrow("Client invalide.")
                 }
                 refreshClients()
                 SwingUtilities.invokeLater {
@@ -225,10 +227,15 @@ class BillingDesktopWindow(
         )
         if (confirm != JOptionPane.OK_OPTION) return
         scope.launch {
-            val deleted = withContext(Dispatchers.IO) { service.removeClient(id) }
+            val result = withContext(Dispatchers.IO) { service.removeClient(id) }
             refreshClients()
             SwingUtilities.invokeLater {
-                showInfo(if (deleted) "Client supprimé." else "Client introuvable.")
+                when (result) {
+                    BillingResult.Deleted -> showInfo("Client supprimé.")
+                    BillingResult.NotFound -> showInfo("Client introuvable.")
+                    is BillingResult.Invalid -> showInfo(result.reasons.joinToString("; "))
+                    is BillingResult.Success -> showInfo("Client supprimé.")
+                }
             }
         }
     }
@@ -281,7 +288,7 @@ class BillingDesktopWindow(
                             description = descriptionField.text.trim().ifBlank { null },
                             isActive = activeBox.isSelected
                         )
-                    )
+                    ).valueOrThrow("Produit invalide.")
                 }
                 refreshProducts()
                 SwingUtilities.invokeLater {
@@ -316,10 +323,15 @@ class BillingDesktopWindow(
         )
         if (confirm != JOptionPane.OK_OPTION) return
         scope.launch {
-            val deleted = withContext(Dispatchers.IO) { service.removeProduct(id) }
+            val result = withContext(Dispatchers.IO) { service.removeProduct(id) }
             refreshProducts()
             SwingUtilities.invokeLater {
-                showInfo(if (deleted) "Produit supprimé." else "Produit introuvable.")
+                when (result) {
+                    BillingResult.Deleted -> showInfo("Produit supprimé.")
+                    BillingResult.NotFound -> showInfo("Produit introuvable.")
+                    is BillingResult.Invalid -> showInfo(result.reasons.joinToString("; "))
+                    is BillingResult.Success -> showInfo("Produit supprimé.")
+                }
             }
         }
     }
@@ -442,7 +454,7 @@ class BillingDesktopWindow(
                         dueOn = dueField.text.trim().ifBlank { invoice.dueOn },
                         notes = notesField.text.trim().ifBlank { null }
                     )
-                )
+                ).valueOrThrow("Facture invalide.")
             }
             refreshInvoices()
             SwingUtilities.invokeLater {
@@ -464,10 +476,15 @@ class BillingDesktopWindow(
         )
         if (confirm != JOptionPane.OK_OPTION) return
         scope.launch {
-            val deleted = withContext(Dispatchers.IO) { service.removeInvoice(id) }
+            val result = withContext(Dispatchers.IO) { service.removeInvoice(id) }
             refreshInvoices()
             SwingUtilities.invokeLater {
-                showInfo(if (deleted) "Facture supprimée." else "Facture introuvable.")
+                when (result) {
+                    BillingResult.Deleted -> showInfo("Facture supprimée.")
+                    BillingResult.NotFound -> showInfo("Facture introuvable.")
+                    is BillingResult.Invalid -> showInfo(result.reasons.joinToString("; "))
+                    is BillingResult.Success -> showInfo("Facture supprimée.")
+                }
             }
         }
     }
@@ -532,7 +549,7 @@ class BillingDesktopWindow(
                                 discount = discount,
                                 vatRate = vat
                             )
-                        )
+                        ).valueOrThrow("Ligne invalide.")
                     }
                     refreshInvoices()
                     updateInvoiceDetails(invoiceId)
@@ -565,11 +582,16 @@ class BillingDesktopWindow(
         ) as? String ?: return
         val lineId = selection.substringBefore(" |")
         scope.launch {
-            val deleted = withContext(Dispatchers.IO) { service.removeDetail(lineId) }
+            val result = withContext(Dispatchers.IO) { service.removeDetail(lineId) }
             refreshInvoices()
             updateInvoiceDetails(invoiceId)
             SwingUtilities.invokeLater {
-                showInfo(if (deleted) "Ligne supprimée." else "Ligne introuvable.")
+                when (result) {
+                    BillingResult.Deleted -> showInfo("Ligne supprimée.")
+                    BillingResult.NotFound -> showInfo("Ligne introuvable.")
+                    is BillingResult.Invalid -> showInfo(result.reasons.joinToString("; "))
+                    is BillingResult.Success -> showInfo("Ligne supprimée.")
+                }
             }
         }
     }
@@ -645,29 +667,41 @@ class BillingDesktopWindow(
         }
         scope.launch {
             val invoiceId = selected.substringBefore(" |")
-            val invoice = withContext(Dispatchers.IO) { service.getInvoice(invoiceId) }
+            val result = withContext(Dispatchers.IO) { service.getInvoice(invoiceId) }
             SwingUtilities.invokeLater {
-                if (invoice == null) {
-                    currentInvoiceDetails = emptyList()
-                    invoiceDetails.text = "Facture introuvable."
-                } else {
-                    invoicesCache[invoice.invoice.id] = invoice
-                    currentInvoiceDetails = invoice.invoice.details
-                    val builder = StringBuilder().apply {
-                        appendLine("Facture : ${invoice.invoice.id}")
-                        appendLine("Client : ${invoice.client.fullName}")
-                        appendLine("Statut : ${invoice.invoice.status}")
-                        appendLine("Emission : ${invoice.invoice.issuedOn}")
-                        appendLine("Echeance : ${invoice.invoice.dueOn}")
-                        appendLine("Lignes :")
-                        invoice.invoice.details.forEach { detail ->
-                            appendLine(
-                                "  - ${detail.lineId} | ${detail.productId} x${detail.quantity} -> ${detail.lineTotalIncludingVat} ${invoice.invoice.currency}"
-                            )
+                when (val outcome = result) {
+                    is BillingResult.Success -> {
+                        val invoice = outcome.value
+                        invoicesCache[invoice.invoice.id] = invoice
+                        currentInvoiceDetails = invoice.invoice.details
+                        val builder = StringBuilder().apply {
+                            appendLine("Facture : ${invoice.invoice.id}")
+                            appendLine("Client : ${invoice.client.fullName}")
+                            appendLine("Statut : ${invoice.invoice.status}")
+                            appendLine("Emission : ${invoice.invoice.issuedOn}")
+                            appendLine("Echeance : ${invoice.invoice.dueOn}")
+                            appendLine("Lignes :")
+                            invoice.invoice.details.forEach { detail ->
+                                appendLine(
+                                    "  - ${detail.lineId} | ${detail.productId} x${detail.quantity} -> ${detail.lineTotalIncludingVat} ${invoice.invoice.currency}"
+                                )
+                            }
+                            appendLine("Total TTC : ${invoice.invoice.totalIncludingVat} ${invoice.invoice.currency}")
                         }
-                        appendLine("Total TTC : ${invoice.invoice.totalIncludingVat} ${invoice.invoice.currency}")
+                        invoiceDetails.text = builder.toString()
                     }
-                    invoiceDetails.text = builder.toString()
+                    BillingResult.NotFound -> {
+                        currentInvoiceDetails = emptyList()
+                        invoiceDetails.text = "Facture introuvable."
+                    }
+                    is BillingResult.Invalid -> {
+                        currentInvoiceDetails = emptyList()
+                        invoiceDetails.text = outcome.reasons.joinToString("; ")
+                    }
+                    BillingResult.Deleted -> {
+                        currentInvoiceDetails = emptyList()
+                        invoiceDetails.text = "Facture supprimée."
+                    }
                 }
             }
         }

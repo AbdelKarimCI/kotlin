@@ -1,5 +1,6 @@
 package com.example.billing.api
 
+import com.example.billing.domain.BillingResult
 import com.example.billing.domain.BillingService
 import com.example.billing.domain.Client
 import com.example.billing.domain.Invoice
@@ -10,6 +11,7 @@ import com.example.billing.domain.Product
 import com.example.billing.domain.issueInvoice
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.HttpStatusCode.Companion.Created
 import io.ktor.http.HttpStatusCode.Companion.NoContent
 import io.ktor.http.HttpStatusCode.Companion.NotFound
 import io.ktor.http.HttpStatusCode.Companion.UnprocessableEntity
@@ -25,7 +27,9 @@ import io.ktor.server.plugins.callloging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.cors.routing.anyHost
+import io.ktor.server.plugins.openapi.openAPI
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.plugins.swagger.swaggerUI
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
@@ -64,24 +68,33 @@ fun Application.module() {
     }
     install(StatusPages) {
         exception<IllegalArgumentException> { call, cause ->
-            call.respond(UnprocessableEntity, mapOf("error" to cause.message))
+            call.respond(UnprocessableEntity, ErrorResponse(errorMessages(cause.message)))
         }
         exception<NoSuchElementException> { call, cause ->
-            call.respond(NotFound, mapOf("error" to cause.message))
+            call.respond(NotFound, ErrorResponse(errorMessages(cause.message)))
         }
         exception<Throwable> { call, cause ->
             environment.log.error("Unhandled error", cause)
             call.respond(
                 HttpStatusCode.InternalServerError,
-                mapOf("error" to (cause.message ?: "Erreur interne"))
+                ErrorResponse(errorMessages(cause.message ?: "Erreur interne"))
             )
         }
     }
 
     routing {
         get("/") {
-            call.respondText("Billing API (Ktor 2.2, Kotlin 1.8)", ContentType.Text.Plain)
+            call.respondText("Billing API (Ktor 2.3, Kotlin 1.9)", ContentType.Text.Plain)
         }
+
+        openAPI(path = "openapi") {
+            info {
+                title = "Billing API"
+                version = "1.0.0"
+                description = "Démonstration Kotlin 1.9 / Ktor 2.3 avec CRUD facturation."
+            }
+        }
+        swaggerUI(path = "swagger", swaggerFile = "openapi")
 
         get("/health") {
             call.respond(mapOf("status" to "ok", "modules" to listOf("clients", "products", "invoices", "details")))
@@ -97,24 +110,26 @@ fun Application.module() {
             }
             get("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
-                val client = service.getClient(id) ?: throw NoSuchElementException("Client $id introuvable")
-                call.respond(client)
+                call.respondResult(service.getClient(id), notFoundMessage = "Client $id introuvable")
             }
             post {
                 val payload = call.receiveValidated<ClientPayload>()
-                val saved = service.saveClient(payload.toClient())
-                call.respond(HttpStatusCode.Created, saved)
+                call.respondResult(
+                    service.saveClient(payload.toClient()),
+                    successStatus = Created
+                )
             }
             put("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
                 val payload = call.receiveValidated<ClientPayload>()
-                val saved = service.saveClient(payload.toClient(id))
-                call.respond(saved)
+                call.respondResult(
+                    service.saveClient(payload.toClient(id)),
+                    notFoundMessage = "Client $id introuvable"
+                )
             }
             delete("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
-                val deleted = service.removeClient(id)
-                call.respond(if (deleted) NoContent else NotFound)
+                call.respondResult(service.removeClient(id), notFoundMessage = "Client $id introuvable")
             }
         }
 
@@ -124,24 +139,26 @@ fun Application.module() {
             }
             get("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
-                val product = service.getProduct(id) ?: throw NoSuchElementException("Produit $id introuvable")
-                call.respond(product)
+                call.respondResult(service.getProduct(id), notFoundMessage = "Produit $id introuvable")
             }
             post {
                 val payload = call.receiveValidated<ProductPayload>()
-                val saved = service.saveProduct(payload.toProduct())
-                call.respond(HttpStatusCode.Created, saved)
+                call.respondResult(
+                    service.saveProduct(payload.toProduct()),
+                    successStatus = Created
+                )
             }
             put("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
                 val payload = call.receiveValidated<ProductPayload>()
-                val saved = service.saveProduct(payload.toProduct(id))
-                call.respond(saved)
+                call.respondResult(
+                    service.saveProduct(payload.toProduct(id)),
+                    notFoundMessage = "Produit $id introuvable"
+                )
             }
             delete("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
-                val deleted = service.removeProduct(id)
-                call.respond(if (deleted) NoContent else NotFound)
+                call.respondResult(service.removeProduct(id), notFoundMessage = "Produit $id introuvable")
             }
         }
 
@@ -154,24 +171,22 @@ fun Application.module() {
             }
             get("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
-                val invoice = service.getInvoice(id) ?: throw NoSuchElementException("Facture $id introuvable")
-                call.respond(invoice)
+                call.respondResult(service.getInvoice(id), notFoundMessage = "Facture $id introuvable")
             }
             post {
                 val payload = call.receiveValidated<InvoiceDraftPayload>()
                 val saved = withContext(Dispatchers.IO) { payload.persist(service) }
-                call.respond(HttpStatusCode.Created, saved)
+                call.respondResult(saved, successStatus = Created)
             }
             put("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
                 val payload = call.receiveValidated<InvoiceDraftPayload>()
                 val saved = withContext(Dispatchers.IO) { payload.persist(service, id) }
-                call.respond(saved)
+                call.respondResult(saved, notFoundMessage = "Facture $id introuvable")
             }
             delete("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")
-                val deleted = service.removeInvoice(id)
-                call.respond(if (deleted) NoContent else NotFound)
+                call.respondResult(service.removeInvoice(id), notFoundMessage = "Facture $id introuvable")
             }
         }
 
@@ -182,31 +197,36 @@ fun Application.module() {
             }
             get("/{lineId}") {
                 val lineId = call.parameters["lineId"] ?: error("Identifiant de ligne requis")
-                val detail = service.getDetail(lineId) ?: throw NoSuchElementException("Ligne $lineId introuvable")
-                call.respond(detail)
+                call.respondResult(service.getDetail(lineId), notFoundMessage = "Ligne $lineId introuvable")
             }
             post {
                 val payload = call.receiveValidated<InvoiceDetailPayload>()
-                val saved = service.saveDetail(payload.toDetail())
-                call.respond(HttpStatusCode.Created, saved)
+                call.respondResult(
+                    service.saveDetail(payload.toDetail()),
+                    successStatus = Created
+                )
             }
             put("/{lineId}") {
                 val lineId = call.parameters["lineId"] ?: error("Identifiant de ligne requis")
                 val payload = call.receiveValidated<InvoiceDetailPayload>()
-                val saved = service.saveDetail(payload.toDetail(lineId))
-                call.respond(saved)
+                call.respondResult(
+                    service.saveDetail(payload.toDetail(lineId)),
+                    notFoundMessage = "Ligne $lineId introuvable"
+                )
             }
             delete("/{lineId}") {
                 val lineId = call.parameters["lineId"] ?: error("Identifiant de ligne requis")
-                val deleted = service.removeDetail(lineId)
-                call.respond(if (deleted) NoContent else NotFound)
+                call.respondResult(
+                    service.removeDetail(lineId),
+                    notFoundMessage = "Ligne $lineId introuvable"
+                )
             }
         }
 
         post<QuickInvoiceResource> { resource ->
             val payload = call.receiveValidated<QuickInvoicePayload>()
             require(payload.lines.isNotEmpty()) { "Au moins une ligne de facture est requise." }
-            val saved = withContext(Dispatchers.IO) {
+            val saved: BillingResult<InvoiceWithClient> = withContext(Dispatchers.IO) {
                 with(service) {
                     issueInvoice(resource.clientId, currency = payload.currency) {
                         status = payload.status
@@ -218,8 +238,28 @@ fun Application.module() {
                     }
                 }
             }
-            call.respond(HttpStatusCode.Created, saved)
+            call.respondResult(
+                saved,
+                successStatus = Created,
+                notFoundMessage = "Client ${resource.clientId} introuvable"
+            )
         }
+    }
+}
+
+@Serializable
+data class ErrorResponse(val errors: List<String>)
+
+private suspend fun <T> ApplicationCall.respondResult(
+    result: BillingResult<T>,
+    successStatus: HttpStatusCode = HttpStatusCode.OK,
+    notFoundMessage: String = "Ressource introuvable"
+) {
+    when (result) {
+        is BillingResult.Success -> respond(successStatus, result.value)
+        is BillingResult.Invalid -> respond(UnprocessableEntity, ErrorResponse(result.reasons))
+        BillingResult.NotFound -> respond(NotFound, ErrorResponse(listOf(notFoundMessage)))
+        BillingResult.Deleted -> respond(NoContent)
     }
 }
 
@@ -230,6 +270,9 @@ private suspend inline fun <reified T : Any> ApplicationCall.receiveValidated():
         throw IllegalArgumentException("Payload ${T::class.simpleName} invalide : ${ex.message}")
     }
 }
+
+private fun errorMessages(vararg values: String?): List<String> =
+    values.filterNotNull().ifEmpty { listOf("Erreur inconnue") }
 
 @Serializable
 data class ClientPayload(
@@ -326,9 +369,19 @@ data class InvoiceDraftPayload(
     val notes: String? = null,
     val lines: List<InvoiceLinePayload> = emptyList()
 ) {
-    suspend fun persist(service: BillingService, forcedId: String? = null): InvoiceWithClient {
+    suspend fun persist(service: BillingService, forcedId: String? = null): BillingResult<InvoiceWithClient> {
         val invoiceId = forcedId ?: id.orEmpty()
-        val details = lines.map { it.toInvoiceDetail(invoiceId, service) }
+        if (lines.isEmpty()) {
+            return BillingResult.Invalid(listOf("Une facture doit contenir au moins une ligne."))
+        }
+        val detailsResult = lines.map { it.toInvoiceDetail(invoiceId, service) }
+        val errors = detailsResult
+            .filterIsInstance<BillingResult.Invalid>()
+            .flatMap { it.reasons }
+        if (errors.isNotEmpty()) {
+            return BillingResult.Invalid(errors)
+        }
+        val details = detailsResult.mapNotNull { (it as? BillingResult.Success)?.value }
         val invoice = Invoice(
             id = invoiceId,
             clientId = clientId,
@@ -352,21 +405,24 @@ data class InvoiceLinePayload(
     val unitPrice: Double? = null,
     val vatRate: Double? = null
 ) {
-    suspend fun toInvoiceDetail(invoiceId: String, service: BillingService): InvoiceDetail {
-        val product = service.getProduct(productId)
-            ?: throw IllegalArgumentException("Produit $productId introuvable")
-
-        val effectiveUnitPrice = unitPrice ?: product.unitPrice
-        val effectiveVatRate = vatRate ?: product.vatRate
-
-        return InvoiceDetail(
-            lineId = lineId.orEmpty(),
-            invoiceId = invoiceId,
-            productId = productId,
-            quantity = quantity,
-            unitPrice = effectiveUnitPrice,
-            discount = discount,
-            vatRate = effectiveVatRate
-        )
-    }
+    suspend fun toInvoiceDetail(invoiceId: String, service: BillingService): BillingResult<InvoiceDetail> =
+        when (val productResult = service.getProduct(productId)) {
+            is BillingResult.Success -> {
+                val product = productResult.value
+                BillingResult.Success(
+                    InvoiceDetail(
+                        lineId = lineId.orEmpty(),
+                        invoiceId = invoiceId,
+                        productId = productId,
+                        quantity = quantity,
+                        unitPrice = unitPrice ?: product.unitPrice,
+                        discount = discount,
+                        vatRate = vatRate ?: product.vatRate
+                    )
+                )
+            }
+            is BillingResult.Invalid -> BillingResult.Invalid(productResult.reasons)
+            BillingResult.NotFound -> BillingResult.Invalid(listOf("Produit $productId introuvable"))
+            BillingResult.Deleted -> BillingResult.Invalid(listOf("Produit $productId indisponible"))
+        }
 }

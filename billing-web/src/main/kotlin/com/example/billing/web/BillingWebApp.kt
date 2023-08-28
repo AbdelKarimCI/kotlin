@@ -54,7 +54,7 @@ private fun renderShell() {
     root.append {
         h2 { +"Facturation Kotlin - Web (Kotlin/JS)" }
         p {
-            +"Cette interface consomme l'API Kotlin (Ktor 2.0) en utilisant kotlinx.serialization (1.3) et coroutines."
+            +"Cette interface consomme l'API Kotlin (Ktor 2.3) en Kotlin 1.9 avec kotlinx.serialization 1.5 et coroutines 1.7, tout en illustrant les réponses BillingResult."
         }
         div {
             span { +"Base API :" }
@@ -72,6 +72,7 @@ private fun renderShell() {
             button("Produits", "load-products") { onClickFunction = { loadProducts() } }
             button("Factures", "load-invoices") { onClickFunction = { loadInvoices() } }
             button("Resume factures", "load-summary") { onClickFunction = { loadSummary() } }
+            button("Swagger UI", "open-swagger") { onClickFunction = { openSwagger() } }
         }
         hr {}
         h3 { +"Clients" }
@@ -287,6 +288,11 @@ private fun baseUrl(): String {
     val value = input.value.trim()
     window.localStorage.setItem("billingApiBase", value)
     return value
+}
+
+private fun openSwagger() {
+    val prefix = baseUrl().trimEnd('/')
+    window.open("$prefix/swagger", "_blank")
 }
 
 private fun inputValue(id: String): String =
@@ -625,11 +631,10 @@ private fun renderStatus(message: String) {
 
 private suspend inline fun <reified T> getJson(path: String): T {
     val response = window.fetch("${baseUrl()}$path").await()
-    if (!response.ok) {
-        val errorText = response.text().await()
-        throw RuntimeException("HTTP ${response.status}: $errorText")
-    }
     val payload = response.text().await()
+    if (!response.ok) {
+        throw RuntimeException("HTTP ${response.status}: ${payload.toReadableError()}")
+    }
     return json.decodeFromString(payload)
 }
 
@@ -649,7 +654,7 @@ private suspend fun sendRequest(method: String, path: String, payload: String? =
     val response = window.fetch("${baseUrl()}$path", init).await()
     val text = response.text().await()
     if (!response.ok) {
-        throw RuntimeException("HTTP ${response.status}: $text")
+        throw RuntimeException("HTTP ${response.status}: ${text.toReadableError()}")
     }
     return text
 }
@@ -658,6 +663,17 @@ private suspend inline fun <reified T> sendJson(method: String, path: String, pa
     val body = payload?.let { json.encodeToString(it) }
     return sendRequest(method, path, body)
 }
+
+@Serializable
+private data class ErrorResponse(val errors: List<String> = emptyList())
+
+private fun String.toReadableError(): String =
+    runCatching { json.decodeFromString<ErrorResponse>(this) }
+        .getOrNull()
+        ?.errors
+        ?.takeIf { it.isNotEmpty() }
+        ?.joinToString("\n")
+        ?: if (isBlank()) "Erreur inconnue" else this
 
 @Serializable
 private data class ClientDto(

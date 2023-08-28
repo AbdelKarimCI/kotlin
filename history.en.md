@@ -2,6 +2,47 @@
 
 This document preserves the README content for each commit in the `kotlin` repository, translated into English where needed.
 
+## 2023-08-28 | kotlin-1.9
+
+### Kotlin Billing Applications Suite
+Upgrades the workspace to Kotlin 1.9.10, Java 17, Gradle 8 and Android Gradle Plugin 8.1.1. Introduces a shared `BillingResult` hierarchy to unify validation and error handling across the REST API, web SPA, CLI, desktop and Android applications.
+
+#### Prerequisites
+- JDK 17 (required by Gradle 8, Ktor, Swing and AGP 8.1.x).
+- Gradle 8.x or Android Studio Hedgehog/Giraffe with the bundled wrapper.
+- Android Studio Hedgehog with SDK 33, targeting API level 21 or higher.
+- Node.js 18+ for the Kotlin/JS target.
+- A recent Chromium/Firefox browser for the Kotlin/JS SPA.
+
+#### Project structure
+- `billing-domain`: Kotlinx Serialization 1.5.1, Coroutines 1.7.3, kotlinx-datetime 0.4.1, `BillingResult` data objects, declarative `validate { ... }` helpers and the context-receiver DSL `issueInvoice { ... }`.
+- `billing-api`: Ktor 2.3.3 (Resources, ContentNegotiation, StatusPages, CORS, CallLogging, OpenAPI, SwaggerUI) exposing CRUD endpoints for clients, products, invoices and invoice details, plus `/api/snapshot`, `/api/invoices/summary/status` and quick invoice creation.
+- `billing-console`: `kotlinx-cli` 0.3.5 commands that surface shared validations and display `BillingResult` errors for CRUD and detail flows.
+- `billing-desktop`: Swing UI with per-entity tabs, modal forms, invoice line management and validation feedback driven by `BillingResult`.
+- `billing-web`: Kotlin/JS IR SPA (kotlinx-html 0.9.1, coroutines 1.7.3, serialization 1.5.1) providing CRUD forms, persisted base URL, Swagger shortcut and rendering of API error lists.
+- `app`: Android module (compile/target 33, Core KTX 1.10.1, AppCompat 1.6.1, Lifecycle 2.6.1, Material 1.9.0, coroutines-android 1.7.3) with reusable lists, CRUD dialogs and invoice detail flows backed by the shared validations.
+
+#### Applications & commands
+- API: `./gradlew :billing-api:run` → `http://localhost:8080` (`/api/health`, `/openapi`, Swagger UI at `/swagger`, full CRUD plus snapshot/summary and quick invoices).
+- Web: `./gradlew :billing-web:browserDevelopmentRun` → `http://localhost:8081` (CRUD forms, invoice detail management, error rendering, Swagger shortcut).
+- Console: `./gradlew :billing-console:run --args="client-crud --action CREATE --name \"Client Demo\" --email demo@example.com"` along with `detail-crud`, `create-invoice`, `summary`, etc.
+- Desktop: `./gradlew :billing-desktop:run` to manage clients/products/invoices, edit invoice lines and review validation feedback.
+- Android: open `app/` in Android Studio Hedgehog+, use base URL `http://10.0.2.2:8080`, switch between clients/products/invoices and exercise CRUD dialogs.
+
+#### Kotlin 1.9 highlights
+- Kotlin 1.9.10 and Java 17 across every module with AGP 8.1.1 and the Gradle 8 wrapper.
+- `BillingResult` data objects and typed validation DSL consumed consistently by all applications.
+- Ktor 2.3.3 with OpenAPI/Swagger integration and unified `ErrorResponse.errors` payloads.
+- Updated Kotlin/JS stack (kotlinx-html 0.9.1, serialization 1.5.1, coroutines 1.7.3) with multi-error rendering in the browser.
+- Console and desktop modernised to reflect the new validations; Android updated to Material 1.9.0 and the latest AndroidX.
+
+#### Validation
+1. Run `./gradlew :billing-api:run`.
+2. Create a product via CLI `product-crud`, then create a client (CLI, web or Android).
+3. Issue an invoice (`create-invoice` or desktop), add invoice lines from the web or desktop UI.
+4. Remove a line (`detail-crud` or web) and confirm automatic total updates.
+5. Visit `http://localhost:8080/swagger` and `http://localhost:8081` to validate the full workflow.
+
 ## 2023-01-30 | kotlin-1.8
 
 ### Kotlin Billing Applications Suite

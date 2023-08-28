@@ -29,6 +29,8 @@ object BillingSampleData {
                     line(productId = products[0].id, quantity = 2)
                     line(productId = products[1].id, quantity = 1, discount = 0.1)
                 }
+                    .onInvalid { error("Jeu de données invalide: ${it.reasons.joinToString()}") }
+                    .onNotFound { error("Client ${clients[0].id} manquant dans les données d'exemple.") }
 
                 issueInvoice(clients[1].id) {
                     status = InvoiceStatus.PAID
@@ -37,6 +39,8 @@ object BillingSampleData {
                     dueOn = thirtyDaysAfter(issuedOn)
                     line(productId = products[2].id, quantity = 1)
                 }
+                    .onInvalid { error("Jeu de données invalide: ${it.reasons.joinToString()}") }
+                    .onNotFound { error("Client ${clients[1].id} manquant dans les données d'exemple.") }
             }
         }
 

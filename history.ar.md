@@ -2,6 +2,47 @@
 
 يوثق هذا المستند محتوى ملف README لكل التزام في مستودع `kotlin` كما كان في تلك المراجعة.
 
+## 2023-08-28 | kotlin-1.9
+
+### حزمة تطبيقات الفوترة بكوتلن
+تمت ترقية المشروع بالكامل إلى Kotlin 1.9.10 وJava 17 وGradle 8 وAndroid Gradle Plugin 8.1.1. تم تقديم بنية `BillingResult` المشتركة لتوحيد التحقق ومعالجة الأخطاء عبر واجهة REST وتطبيق الويب وواجهة الأوامر وتطبيق سطح المكتب وتطبيق Android.
+
+#### المتطلبات المسبقة
+- تثبيت JDK 17 (مطلوب من قبل Gradle 8 وKtor وSwing وAGP 8.1.x).
+- Gradle 8.x أو Android Studio Hedgehog/Giraffe مع مزامنة تلقائية للـ wrapper.
+- Android Studio Hedgehog مع حزمة SDK 33 واستهداف API 21 أو أعلى.
+- Node.js 18 أو أحدث من أجل هدف Kotlin/JS.
+- متصفح Chromium أو Firefox حديث لتجربة تطبيق الويب.
+
+#### بنية المشروع
+- `billing-domain`: يستخدم kotlinx-serialization 1.5.1 وcoroutines 1.7.3 وkotlinx-datetime 0.4.1 مع كائنات البيانات `BillingResult` ودوال التحقق التصريحية `validate { ... }` وDSL `issueInvoice { ... }` المعتمد على context receiver.
+- `billing-api`: خادم Ktor 2.3.3 (Resources وContentNegotiation وStatusPages وCORS وCallLogging وOpenAPI وSwaggerUI) يوفر مسارات CRUD للعملاء والمنتجات والفواتير وتفاصيل الفاتورة، إلى جانب `/api/snapshot` و`/api/invoices/summary/status` وإصدار الفاتورة السريع.
+- `billing-console`: أوامر `kotlinx-cli` 0.3.5 تعكس عمليات التحقق المشتركة وتعرض أخطاء `BillingResult` في سيناريوهات CRUD وتفاصيل الفواتير.
+- `billing-desktop`: واجهة Swing بألسنة لكل كيان، ونوافذ حوارية، وإدارة لتفاصيل الفواتير، وتغذية راجعة فورية تعتمد على `BillingResult`.
+- `billing-web`: تطبيق Kotlin/JS IR (kotlinx-html 0.9.1 وcoroutines 1.7.3 وserialization 1.5.1) يقدم نماذج CRUD، وتخزين عنوان الخادم، واختصارًا نحو Swagger، وعرض قوائم الأخطاء القادمة من API.
+- `app`: وحدة Android (compile/target 33، وCore KTX 1.10.1، وAppCompat 1.6.1، وLifecycle 2.6.1، وMaterial 1.9.0، وcoroutines-android 1.7.3) مع قوائم قابلة لإعادة الاستخدام، وحوارات CRUD، وتدفقات تفاصيل الفاتورة المدعومة بالتحقق المشترك.
+
+#### التطبيقات والأوامر
+- API: تنفيذ `./gradlew :billing-api:run` للوصول إلى `http://localhost:8080` (مسارات `/api/health` و`/openapi` وواجهة Swagger على `/swagger` وعمليات CRUD كاملة بالإضافة إلى snapshot/summary والإنشاء السريع للفواتير).
+- الويب: `./gradlew :billing-web:browserDevelopmentRun` للوصول إلى `http://localhost:8081` (نماذج CRUD، إدارة تفاصيل الفواتير، عرض الأخطاء، اختصار Swagger).
+- سطر الأوامر: `./gradlew :billing-console:run --args="client-crud --action CREATE --name \"Client Demo\" --email demo@example.com"` مع أوامر `detail-crud` و`create-invoice` و`summary` وغيرها.
+- سطح المكتب: `./gradlew :billing-desktop:run` لإدارة العملاء والمنتجات والفواتير، وتحرير تفاصيل الفاتورة، ومراجعة رسائل التحقق.
+- Android: فتح مجلد `app/` في Android Studio Hedgehog+، استخدام العنوان الأساسي `http://10.0.2.2:8080`، التبديل بين أوضاع العملاء/المنتجات/الفواتير وتجربة حوارات CRUD.
+
+#### أبرز ما في Kotlin 1.9
+- Kotlin 1.9.10 وJava 17 على جميع الوحدات مع AGP 8.1.1 وGradle 8 wrapper.
+- كائنات البيانات `BillingResult` وDSL التحقق المطبوع يتم استهلاكهما بشكل موحد في كل التطبيقات.
+- Ktor 2.3.3 مع تكامل OpenAPI/Swagger واستجابات `ErrorResponse.errors` موحدة.
+- تحديث مكدس Kotlin/JS (kotlinx-html 0.9.1 وserialization 1.5.1 وcoroutines 1.7.3) مع عرض متعدد للأخطاء داخل المتصفح.
+- تحديثات لواجهة الأوامر وسطح المكتب لمواكبة التحقق الجديد، وترقية Android إلى Material 1.9.0 وأحدث مكتبات AndroidX.
+
+#### التحقق
+1. تشغيل `./gradlew :billing-api:run`.
+2. إنشاء منتج عبر `product-crud`، ثم إنشاء عميل (CLI أو الويب أو Android).
+3. إصدار فاتورة (`create-invoice` أو تطبيق سطح المكتب) وإضافة تفاصيل من الويب أو سطح المكتب.
+4. إزالة سطر (`detail-crud` أو الويب) والتحقق من تحديث الإجماليات تلقائيًا.
+5. زيارة `http://localhost:8080/swagger` و`http://localhost:8081` للتحقق من السيناريو الكامل.
+
 ## 2023-01-30 | kotlin-1.8
 
 ### حزمة تطبيقات الفوترة بكوتلن

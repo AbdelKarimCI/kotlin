@@ -203,12 +203,39 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = JsonString(readStream(stream))
             if (status !in 200..299) {
-                val message = response.takeUnlessBlank() ?: "HTTP $status"
+                val message = if (!response.isBlank) response.toReadableError() else "HTTP $status"
                 throw ApiException(message, status)
             }
             response
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun JsonString.toReadableError(): String {
+        if (isBlank) return "Erreur inconnue"
+        return try {
+            val payload = JSONObject(raw)
+            when {
+                payload.has("errors") -> {
+                    payload.optJSONArray("errors")?.let { array ->
+                        if (array.length() == 0) {
+                            payload.optString("errors", raw)
+                        } else {
+                            buildString {
+                                for (index in 0 until array.length()) {
+                                    if (index > 0) append('\n')
+                                    append(array.optString(index, "Erreur inconnue"))
+                                }
+                            }
+                        }
+                    } ?: payload.optString("errors", raw)
+                }
+                payload.has("error") -> payload.optString("error", raw)
+                else -> raw
+            }
+        } catch (_: Exception) {
+            raw
         }
     }
 
