@@ -2,6 +2,44 @@
 
 يوثق هذا المستند محتوى ملف README لكل التزام في مستودع `kotlin` كما كان في تلك المراجعة.
 
+## 2024-07-25 | kotlin-2.0
+
+### مجموعة تطبيقات الفوترة في Kotlin
+ترحيل المكدس إلى Kotlin 2.0.0 وGradle 8.7 وAndroid Gradle Plugin 8.5.0 وتحديثات مكتبة يوليو 2024 مع الحفاظ على عمليات التحقق من صحة `BillingResult` المشتركة عبر كل واجهة مستخدم (واجهة برمجة التطبيقات، والويب، ووحدة التحكم، وسطح المكتب، وAndroid).
+
+#### المتطلبات الأساسية
+- JDK 17 مع تكوين `JAVA_HOME`، بالإضافة إلى Gradle 8.7 أو Android Studio Koala Features Drop.
+- Android Studio Koala (AGP 8.5.0) مع SDK 34 وجهاز أو محاكي API 21+. 
+- Node.js 18+ لهدف Kotlin/JS ومتصفح Chromium أو Firefox حديث.
+
+#### هيكل المشروع
+- `billing-domain`: التسلسل 1.6.3، Coroutines 1.8.1، kotlinx-datetime 0.5.0، DSL لمستقبل السياق `issueInvoice`، ملخصات مدعومة بـ `InvoiceStatus.entries`.
+- `billing-api`: Ktor 2.3.7 (Resources، ContentNegotiation، StatusPages، CORS، CallLogging، OpenAPI، SwaggerUI) التي تخدم نقاط نهاية CRUD، واللقطات، والملخص، وتدفقات الفواتير السريعة.
+- `billing-console`: Kotlin CLI مدعوم من kotlinx-cli 0.3.6 مع أوامر فرعية CRUD/detail وتعليقات `BillingResult` المشتركة.
+- `billing-desktop`: واجهة مستخدم Swing تعمل على coroutines 1.8.1 مع علامات تبويب الكيانات ومحررات النوافذ وإدارة أسطر الفواتير.
+- `billing-web`: Kotlin/JS IR SPA (kotlinx-html 0.11.0، serialization 1.6.3، coroutines 1.8.1) يوفر نماذج CRUD، وعنوان URL الأساسي لواجهة برمجة التطبيقات وعرض أخطاء واجهة برمجة التطبيقات.
+- `app`: عميل Android يستهدف/يبني 34 مع Core KTX 1.13.1 وAppCompat 1.7.0 وLifecycle 2.8.2 وActivity KTX 1.9.0 وMaterial 1.12.0 وcoroutines-android 1.8.1.
+
+#### التطبيقات والأوامر
+- واجهة برمجة التطبيقات: `./gradlew :billing-api:run` -> `http://localhost:8080` (`/health`، `/openapi`، `/swagger`، CRUD، لقطة، ملخص، إنشاء فاتورة سريع).
+- الويب: `./gradlew :billing-web:browserDevelopmentRun` -> `http://localhost:8081`.
+- وحدة التحكم: `./gradlew :billing-console:run --args="create-invoice ..."`, `client-crud`, `detail-crud`, إلخ.
+- سطح المكتب: `./gradlew :billing-desktop:run` (علامات التبويب، إدارة الأسطر، ملاحظات التحقق).
+- Android: افتح `app/` في Android Studio Koala+، واستخدم `http://10.0.2.2:8080`.
+
+#### أبرز مميزات كوتلين 2.0
+- Kotlin 2.0.0 (مترجم K2)، AGP 8.5.0 وإصدار Gradle 8.7 المجمع.
+- تحديث المكتبة عبر المكدس: Ktor 2.3.7، kotlinx-serialization 1.6.3، coroutines 1.8.1، kotlinx-datetime 0.5.0، kotlinx-cli 0.3.6، kotlinx-html 0.11.0، Material 1.12.0.
+- ملخصات مدفوعة `InvoiceStatus.entries` للحفاظ على لوحات حالة محدثة حتى بدون فواتير.
+- وثائق محدثة تغطي المتطلبات الأساسية والأوامر وتدفقات التحقق المشتركة.
+
+#### تصديق
+1. ابدأ `./gradlew :billing-api:run` وتحقق من `/health`.
+2. قم بإنشاء منتج وعميل عبر CLI أو واجهة الويب.
+3. أصدر فاتورة (سطح المكتب أو CLI) ثم أدِر أسطرها من الويب/سطح المكتب/CLI.
+4. احذف سطرًا وتأكد من أن الإجماليات وملخص الحالة يتم تحديثهما تلقائيًا.
+5. قم بزيارة Swagger وواجهة SPA للتحقق من السيناريو الكامل.
+
 ## 2023-08-28 | kotlin-1.9
 
 ### حزمة تطبيقات الفوترة بكوتلن
@@ -360,3 +398,4 @@
 
 #### الاختبارات
 تشمل السيناريوهات تشغيل التطبيق على محاكي أو جهاز حقيقي مع خادم WebApiApp فعال، مع التأكد من توافق المسارات والكائن `ClientDto` (الحقول `Identifiant` و`Nom` و`Email`).
+

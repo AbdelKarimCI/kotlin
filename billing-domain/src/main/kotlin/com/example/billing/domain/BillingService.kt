@@ -145,17 +145,17 @@ class BillingService(
             notes = draft.notes
         )
 
-    suspend fun invoiceSummary(): List<InvoiceSummary> =
-        repository.listInvoices()
-            .groupBy { it.status }
-            .map { (status, invoices) ->
-                InvoiceSummary(
-                    status = status,
-                    count = invoices.size,
-                    totalIncludingVat = roundAmount(invoices.sumOf { it.totalIncludingVat })
-                )
-            }
-            .sortedBy { it.status.name }
+    suspend fun invoiceSummary(): List<InvoiceSummary> {
+        val invoicesByStatus = repository.listInvoices().groupBy { it.status }
+        return InvoiceStatus.entries.map { status ->
+            val invoices = invoicesByStatus[status].orEmpty()
+            InvoiceSummary(
+                status = status,
+                count = invoices.size,
+                totalIncludingVat = roundAmount(invoices.sumOf { it.totalIncludingVat })
+            )
+        }
+    }
 
     private suspend fun invoiceWithClient(invoice: Invoice): BillingResult<InvoiceWithClient> =
         repository.getClient(invoice.clientId)

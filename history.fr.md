@@ -2,6 +2,44 @@
 
 Ce document restitue, pour chaque commit du depot `kotlin`, le contenu du README tel qu il existait a cette revision.
 
+## 2024-07-25 | kotlin-2.0
+
+### Suite d applications Kotlin pour la facturation
+Migration vers Kotlin 2.0.0, Gradle 8.7, Android Gradle Plugin 8.5.0 et bibliotheques 2024-07. Les validations `BillingResult`, le DSL `issueInvoice` et le resume par statut couvrent toutes les applications (API, web, console, desktop, Android).
+
+#### Prerequis
+- JDK 17 (JAVA_HOME configure), Gradle 8.7 ou Android Studio Koala Feature Drop.
+- Android Studio Koala (AGP 8.5.0) avec SDK 34 et cible API 21 minimum.
+- Node.js 18+ pour la cible Kotlin/JS et navigateur Chromium/Firefox recent.
+
+#### Structure du projet
+- `billing-domain` : Serialization 1.6.3, Coroutines 1.8.1, kotlinx-datetime 0.5.0, DSL `issueInvoice`, resume base sur `InvoiceStatus.entries`.
+- `billing-api` : Ktor 2.3.7 (Resources, ContentNegotiation, StatusPages, CORS, CallLogging, OpenAPI, SwaggerUI) expose les endpoints CRUD, le snapshot, le resume et la creation rapide.
+- `billing-console` : CLI kotlinx-cli 0.3.6 avec sous-commandes CRUD/detail et integration `BillingResult`.
+- `billing-desktop` : Swing + coroutines 1.8.1, onglets Clients/Produits/Factures, edition des lignes de facture.
+- `billing-web` : Kotlin/JS IR (kotlinx-html 0.11.0, serialization 1.6.3, coroutines 1.8.1) avec formulaires CRUD et rendu des erreurs API.
+- `app` : Android compile/target 34, Core KTX 1.13.1, AppCompat 1.7.0, Lifecycle 2.8.2, Activity KTX 1.9.0, Material 1.12.0, coroutines-android 1.8.1.
+
+#### Applications et commandes
+- API : `./gradlew :billing-api:run` -> `http://localhost:8080` (`/health`, `/openapi`, `/swagger`, CRUD, snapshot, summary, creation rapide).
+- Web : `./gradlew :billing-web:browserDevelopmentRun` -> `http://localhost:8081`.
+- Console : `./gradlew :billing-console:run --args=\"create-invoice ...\"`, `client-crud`, `detail-crud`, etc.
+- Desktop : `./gradlew :billing-desktop:run` (onglets, lignes, validations).
+- Android : ouvrir `app/` dans Android Studio Koala+, utiliser `http://10.0.2.2:8080`.
+
+#### Nouveautes Kotlin 2.0 exploitees
+- Kotlin 2.0.0 (compilateur K2), AGP 8.5.0, wrapper Gradle 8.7 versionne.
+- Bibliotheques mises a jour : Ktor 2.3.7, kotlinx-serialization 1.6.3, coroutines 1.8.1, kotlinx-datetime 0.5.0, kotlinx-cli 0.3.6, kotlinx-html 0.11.0, Material 1.12.0.
+- Resume `InvoiceStatus.entries` garantissant la couverture de tous les statuts meme sans donnees.
+- Documentation actualisee (Prerequis, commandes, validations partagees).
+
+#### Validation
+1. Demarrer `./gradlew :billing-api:run` et verifier `/health`.
+2. Creer produit et client via la CLI ou la webapp.
+3. Generer une facture (Desktop ou CLI) puis gerer les lignes via web/desktop/CLI.
+4. Supprimer une ligne et constater la mise a jour des totaux et du resume.
+5. Consulter Swagger et la SPA pour couvrir le parcours utilisateur.
+
 ## 2023-08-28 | kotlin-1.9
 
 ### Suite d applications Kotlin pour la facturation

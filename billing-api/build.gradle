@@ -30,12 +30,12 @@ dependencies {
     implementation "io.ktor:ktor-server-resources-jvm:${rootProject.ext.ktor_version}"
     implementation "io.ktor:ktor-server-openapi:${rootProject.ext.ktor_version}"
     implementation "io.ktor:ktor-server-swagger:${rootProject.ext.ktor_version}"
-    implementation "ch.qos.logback:logback-classic:1.4.11"
+    implementation "ch.qos.logback:logback-classic:${rootProject.ext.logback_version}"
 
     testImplementation "io.ktor:ktor-server-tests-jvm:${rootProject.ext.ktor_version}"
     testImplementation "io.ktor:ktor-client-content-negotiation:${rootProject.ext.ktor_version}"
     testImplementation "io.ktor:ktor-client-cio:${rootProject.ext.ktor_version}"
-    testImplementation 'org.jetbrains.kotlin:kotlin-test'
+    testImplementation "org.jetbrains.kotlin:kotlin-test:${rootProject.ext.kotlin_version}"
 }
 
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {

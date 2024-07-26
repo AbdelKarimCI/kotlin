@@ -1,0 +1,29 @@
+# Gradle
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDEs / tooling
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Android
+local.properties
+.cxx/
+**/captures/
+
+# Kotlin/JS
+node_modules/
+package-lock.json
+.yarn/
+.pnp.cjs
+.pnp.loader.mjs
+
+# Distribution
+build/
+out/
