@@ -221,6 +221,9 @@ private fun renderShell() {
             button("Enregistrer facture", "save-invoice") {
                 onClickFunction = { createInvoiceFromForm() }
             }
+            button("Mettre a jour statut", "update-invoice-status") {
+                onClickFunction = { updateInvoiceStatusFromForm() }
+            }
         }
         div {
             id = "detail-form"
@@ -541,6 +544,29 @@ private fun createInvoiceFromForm() {
     }
 }
 
+private fun updateInvoiceStatusFromForm() {
+    scope.launch {
+        val invoiceId = inputValue("invoice-id")
+        if (invoiceId.isEmpty()) {
+            renderStatus("ID facture requis pour la mise a jour du statut.")
+            return@launch
+        }
+        val status = selectValue("invoice-status")
+        val note = inputValue("invoice-notes").takeUnless { it.isEmpty() }
+        try {
+            sendJson(
+                "PATCH",
+                "/api/invoices/$invoiceId/status",
+                InvoiceStatusChangeRequest(status = status, note = note)
+            )
+            renderStatus("Statut de la facture mis a jour.")
+            loadInvoices()
+        } catch (ex: dynamic) {
+            renderStatus("Erreur statut : ${ex.message ?: ex.toString()}")
+        }
+    }
+}
+
 private fun saveDetailFromForm() {
     scope.launch {
         renderStatus("Enregistrement du détail...")
@@ -700,6 +726,12 @@ private data class InvoiceDraftLineRequest(
     val discount: Double = 0.0,
     val unitPrice: Double? = null,
     val vatRate: Double? = null
+)
+
+@Serializable
+private data class InvoiceStatusChangeRequest(
+    val status: String,
+    val note: String? = null
 )
 
 @Serializable

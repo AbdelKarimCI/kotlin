@@ -3,6 +3,7 @@ package com.example.webapi
 import android.os.Bundle
 import android.text.InputType
 import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -11,6 +12,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import com.example.billing.domain.InvoiceStatus
 import com.example.webapi.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -330,8 +332,7 @@ class MainActivity : AppCompatActivity() {
                         showStatus("Produit enregistre.")
                     }
                 }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
+            }            .setNegativeButton(android.R.string.cancel, null)
 
         val productId = existing?.id
         if (!productId.isNullOrBlank()) {
@@ -385,9 +386,15 @@ class MainActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText(existing?.invoice?.details?.firstOrNull()?.vatRate?.toString() ?: "")
         }
-        val statusInput = EditText(context).apply {
-            hint = "Statut"
-            setText(existing?.invoice?.status ?: "DRAFT")
+        val statusSpinner = Spinner(context).apply {
+            adapter = ArrayAdapter(
+                context,
+                android.R.layout.simple_spinner_dropdown_item,
+                InvoiceStatus.entries.map { it.name }
+            )
+            val current = existing?.invoice?.status ?: InvoiceStatus.DRAFT.name
+            val index = InvoiceStatus.entries.indexOfFirst { it.name == current }
+            if (index >= 0) setSelection(index)
         }
         val currencyInput = EditText(context).apply {
             hint = "Devise"
@@ -407,35 +414,67 @@ class MainActivity : AppCompatActivity() {
         }
         listOf(
             idInput, clientInput, productInput, quantityInput, priceInput,
-            vatInput, statusInput, currencyInput, issuedInput, dueInput, notesInput
+            vatInput, statusSpinner, currencyInput, issuedInput, dueInput, notesInput
         ).forEach(layout::addView)
 
         val builder = AlertDialog.Builder(context)
             .setTitle(if (existing == null) "Nouvelle facture" else "Modifier la facture")
             .setView(layout)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                val clientId = clientInput.text.toString().trim()
+                val service = createService() ?: return@setPositiveButton
+                val baseInvoice = existing?.invoice
+                val clientRaw = clientInput.text.toString().trim()
                 val productId = productInput.text.toString().trim()
                 val quantity = quantityInput.text.toString().trim().toIntOrNull()
-                if (clientId.isEmpty() || productId.isEmpty() || quantity == null || quantity <= 0) {
-                    showError("Client, produit et quantité requis.")
-                    return@setPositiveButton
-                }
-                val service = createService() ?: return@setPositiveButton
                 val priceValue = priceInput.text.toString().trim().toDoubleOrNull()
                 val vatValue = vatInput.text.toString().trim().toDoubleOrNull()
-                val invoiceId = idInput.text.toString().trim().takeIf { it.isNotEmpty() } ?: existing?.invoice?.id
-                val issued = issuedInput.text.toString().trim().ifEmpty { existing?.invoice?.issuedOn ?: LocalDate.now().toString() }
-                val due = dueInput.text.toString().trim().ifEmpty { existing?.invoice?.dueOn ?: LocalDate.now().plusDays(30).toString() }
-                val status = statusInput.text.toString().trim().ifEmpty { existing?.invoice?.status ?: "DRAFT" }
-                val currency = currencyInput.text.toString().trim().ifEmpty { existing?.invoice?.currency ?: "EUR" }
-                val notes = notesInput.text.toString().trim().takeIf { it.isNotEmpty() }
+                val currencyRaw = currencyInput.text.toString().trim()
+                val issuedRaw = issuedInput.text.toString().trim()
+                val dueRaw = dueInput.text.toString().trim()
+                val notes = notesInput.text.toString().trim().takeUnless { it.isEmpty() }
+                val status = (statusSpinner.selectedItem?.toString()?.ifBlank { null }
+                    ?: baseInvoice?.status
+                    ?: InvoiceStatus.DRAFT.name)
+                val invoiceId = idInput.text.toString().trim().takeIf { it.isNotEmpty() } ?: baseInvoice?.id
+
+                val effectiveClient = clientRaw.ifEmpty { baseInvoice?.clientId ?: "" }
+                val effectiveCurrency = currencyRaw.ifEmpty { baseInvoice?.currency ?: "EUR" }
+                val effectiveIssued = issuedRaw.ifEmpty { baseInvoice?.issuedOn ?: LocalDate.now().toString() }
+                val effectiveDue = dueRaw.ifEmpty { baseInvoice?.dueOn ?: LocalDate.now().plusDays(30).toString() }
+
+                val statusOnly = baseInvoice != null &&
+                    productId.isEmpty() &&
+                    quantity == null &&
+                    priceValue == null &&
+                    vatValue == null &&
+                    effectiveClient == baseInvoice.clientId &&
+                    effectiveCurrency == baseInvoice.currency &&
+                    effectiveIssued == baseInvoice.issuedOn &&
+                    effectiveDue == baseInvoice.dueOn
+
                 launchRequest {
+                    if (statusOnly && invoiceId != null) {
+                        withContext(Dispatchers.IO) {
+                            service.updateInvoiceStatus(invoiceId, status, notes)
+                        }
+                        if (currentMode == ViewMode.INVOICES) {
+                            refreshInvoicesList()
+                        } else {
+                            showStatus("Statut de la facture mis a jour.")
+                        }
+                        return@launchRequest
+                    }
+
+                    if (effectiveClient.isEmpty() || productId.isEmpty() || quantity == null || quantity <= 0) {
+                        showError("Client, produit et quantite requis.")
+                        return@launchRequest
+                    }
+
                     val defaults = withContext(Dispatchers.IO) {
                         if (priceValue == null || vatValue == null) service.getProduct(productId) else null
                     }
                     val detail = InvoiceDetailDto(
-                        lineId = existing?.invoice?.details?.firstOrNull()?.lineId,
+                        lineId = baseInvoice?.details?.firstOrNull()?.lineId,
                         invoiceId = invoiceId,
                         productId = productId,
                         quantity = quantity,
@@ -445,12 +484,12 @@ class MainActivity : AppCompatActivity() {
                     )
                     val invoice = InvoiceDto(
                         id = invoiceId,
-                        clientId = clientId,
-                        issuedOn = issued,
-                        dueOn = due,
-                        currency = currency,
+                        clientId = effectiveClient,
+                        issuedOn = effectiveIssued,
+                        dueOn = effectiveDue,
+                        currency = effectiveCurrency,
                         status = status,
-                        notes = notes,
+                        notes = notes ?: baseInvoice?.notes,
                         details = listOf(detail)
                     )
                     withContext(Dispatchers.IO) { service.upsertInvoice(invoice) }
@@ -460,8 +499,7 @@ class MainActivity : AppCompatActivity() {
                         showStatus("Facture enregistree.")
                     }
                 }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
+            }            .setNegativeButton(android.R.string.cancel, null)
 
         val invoiceId = existing?.invoice?.id
         if (!invoiceId.isNullOrBlank()) {

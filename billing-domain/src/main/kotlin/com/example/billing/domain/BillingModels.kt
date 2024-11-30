@@ -63,6 +63,12 @@ enum class InvoiceStatus {
 }
 
 @Serializable
+data class InvoiceStatusChange(
+    val status: InvoiceStatus,
+    val note: String? = null
+)
+
+@Serializable
 data class InvoiceWithClient(
     val invoice: Invoice,
     val client: Client

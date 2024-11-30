@@ -10,6 +10,7 @@ class BillingService(
 
     private val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")
     private val currencyRegex = Regex("^[A-Z]{3}$")
+    private val finalStatuses = setOf(InvoiceStatus.PAID, InvoiceStatus.CANCELLED)
 
     suspend fun listClients(): List<Client> = repository.listClients()
 
@@ -54,6 +55,20 @@ class BillingService(
 
     suspend fun removeInvoice(id: String): BillingResult<Unit> =
         if (repository.deleteInvoice(id)) BillingResult.Deleted else BillingResult.NotFound
+
+    suspend fun updateInvoiceStatus(id: String, change: InvoiceStatusChange): BillingResult<InvoiceWithClient> {
+        val invoice = repository.getInvoice(id) ?: return BillingResult.NotFound
+        if (!canTransition(invoice.status, change.status)) {
+            return BillingResult.Invalid(
+                listOf("Transition de statut ${invoice.status} vers ${change.status} interdite.")
+            )
+        }
+        val updated = invoice.copy(
+            status = change.status,
+            notes = change.note ?: invoice.notes
+        )
+        return saveInvoice(updated)
+    }
 
     suspend fun listDetails(invoiceId: String? = null): List<InvoiceDetail> =
         repository.listInvoiceDetails(invoiceId)
@@ -217,6 +232,9 @@ class BillingService(
             unitPrice = if (unitPrice <= 0.0) product.unitPrice else unitPrice,
             vatRate = if (vatRate <= 0.0) product.vatRate else vatRate
         )
+
+    private fun canTransition(current: InvoiceStatus, target: InvoiceStatus): Boolean =
+        current == target || current !in finalStatuses || target == current
 }
 
 data class NewInvoiceLine(

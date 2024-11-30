@@ -43,6 +43,9 @@ suspend fun BillingService.getInvoiceOrThrow(id: String): InvoiceWithClient =
 suspend fun BillingService.saveInvoiceOrThrow(invoice: Invoice): InvoiceWithClient =
     saveInvoice(invoice).valueOrThrow("Facture ${invoice.id.ifBlank { "(nouvelle)" }} invalide.")
 
+suspend fun BillingService.updateInvoiceStatusOrThrow(id: String, change: InvoiceStatusChange): InvoiceWithClient =
+    updateInvoiceStatus(id, change).valueOrThrow("Facture $id introuvable ou transition invalide.")
+
 suspend fun BillingService.removeInvoiceOrThrow(id: String) {
     removeInvoice(id).ensureDeletedOrThrow("Facture $id introuvable.")
 }

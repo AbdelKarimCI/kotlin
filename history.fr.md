@@ -2,6 +2,37 @@
 
 Ce document restitue, pour chaque commit du depot `kotlin`, le contenu du README tel qu il existait a cette revision.
 
+## 2024-11-30 | kotlin-2.1
+
+### Suite d applications Kotlin pour la facturation
+Alignement Kotlin 2.1.0, Gradle 8.10, AGP 8.7.2 et bibliotheques de novembre 2024. Ajout d un flux de transition de statut (`InvoiceStatusChange`), du endpoint `PATCH /api/invoices/{id}/status` et des tests de validation associes.
+
+#### Prerequis
+- JDK 17 (JAVA_HOME), Gradle 8.10 ou Android Studio Koala/Ladybug recent.
+- Android Studio Koala/Ladybug (AGP 8.7.2) + SDK 34, cible API 21.
+- Node.js 20+ pour Kotlin/JS, navigateur Chromium/Firefox recent.
+
+#### Structure du projet
+- `billing-domain` : serialization 1.7.2, coroutines 1.9.0, datetime 0.6.1, `InvoiceStatusChange` et tests Kotlin.
+- `billing-api` : Ktor 2.3.10 expose CRUD + snapshot + resume + `PATCH /api/invoices/{id}/status`.
+- `billing-console` : sous-commandes CRUD + `invoice-update` detectant les changements de statut.
+- `billing-desktop` : dialogues Swing avec transition de statut directe.
+- `billing-web` : bouton « Mettre a jour statut » sur la SPA Kotlin/JS.
+- `app` Android : spinner `InvoiceStatus`, dependances Core 1.15.0, Lifecycle 2.8.4, Activity 1.9.2.
+
+#### Applications et commandes
+- API : `./gradlew :billing-api:run` -> `http://localhost:8080` (Swagger, CRUD, snapshot, resume, patch statut).
+- Web : `./gradlew :billing-web:browserDevelopmentRun` -> `http://localhost:8081` (CRUD + statut).
+- Console : `./gradlew :billing-console:run --args="invoice-update --id <ID> --status PAID"` plus CRUD/detail classiques.
+- Desktop : `./gradlew :billing-desktop:run` (onglets + bouton changement de statut).
+- Android : ouvrir `app/`, utiliser `http://10.0.2.2:8080`, spinner de statut disponible.
+
+#### Nouveautes Kotlin 2.1 exploitees
+- Kotlin 2.1.0, Gradle 8.10, AGP 8.7.2, Ktor 2.3.10, serialization 1.7.2, coroutines 1.9.0.
+- Nouveau service `updateInvoiceStatus` (validations, tests) consomme par toutes les applications.
+- Documentation et historiques mis a jour (prerequis, commandes, tutoriel de validation).
+- Builds necessitent `JAVA_HOME` (Java 17).
+
 ## 2024-07-25 | kotlin-2.0
 
 ### Suite d applications Kotlin pour la facturation

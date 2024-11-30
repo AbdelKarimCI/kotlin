@@ -6,6 +6,7 @@ import com.example.billing.domain.Client
 import com.example.billing.domain.Invoice
 import com.example.billing.domain.InvoiceDetail
 import com.example.billing.domain.InvoiceStatus
+import com.example.billing.domain.InvoiceStatusChange
 import com.example.billing.domain.InvoiceWithClient
 import com.example.billing.domain.Product
 import com.example.billing.domain.issueInvoice
@@ -36,6 +37,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.patch
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
@@ -84,13 +86,13 @@ fun Application.module() {
 
     routing {
         get("/") {
-            call.respondText("Billing API (Ktor 2.3, Kotlin 1.9)", ContentType.Text.Plain)
+            call.respondText("Billing API (Ktor 2.3.10, Kotlin 2.1)", ContentType.Text.Plain)
         }
 
         openAPI(path = "openapi") {
             info {
                 title = "Billing API"
-                version = "1.0.0"
+                version = "1.1.0"
                 description = "Démonstration Kotlin 1.9 / Ktor 2.3 avec CRUD facturation."
             }
         }
@@ -183,6 +185,14 @@ fun Application.module() {
                 val payload = call.receiveValidated<InvoiceDraftPayload>()
                 val saved = withContext(Dispatchers.IO) { payload.persist(service, id) }
                 call.respondResult(saved, notFoundMessage = "Facture $id introuvable")
+            }
+            patch("/{id}/status") {
+                val id = call.parameters["id"] ?: error("Identifiant requis")
+                val payload = call.receiveValidated<InvoiceStatusChange>()
+                call.respondResult(
+                    service.updateInvoiceStatus(id, payload),
+                    notFoundMessage = "Facture $id introuvable"
+                )
             }
             delete("/{id}") {
                 val id = call.parameters["id"] ?: error("Identifiant requis")

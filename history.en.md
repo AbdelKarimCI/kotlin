@@ -2,6 +2,36 @@
 
 This document preserves the README content for each commit in the `kotlin` repository, translated into English where needed.
 
+## 2024-11-30 | kotlin-2.1
+
+### Kotlin Billing Applications Suite
+Upgrades the stack to Kotlin 2.1.0, Gradle 8.10, Android Gradle Plugin 8.7.2 and November 2024 libraries. Introduces centralized invoice status transitions (`InvoiceStatusChange`), a dedicated `PATCH /api/invoices/{id}/status` endpoint and regression tests around the shared `BillingResult` workflow.
+
+#### Prerequisites
+- JDK 17 (`JAVA_HOME`), Gradle 8.10 or Android Studio Koala/Ladybug.
+- Android Studio Koala/Ladybug (AGP 8.7.2) with SDK 34 and API 21+ device/emulator.
+- Node.js 20+ for the Kotlin/JS target, recent Chromium/Firefox for the SPA.
+
+#### Project structure
+- `billing-domain`: serialization 1.7.2, coroutines 1.9.0, datetime 0.6.1, new `InvoiceStatusChange` plus Kotlin tests.
+- `billing-api`: Ktor 2.3.10 serving CRUD, snapshot, summary and the new `PATCH /api/invoices/{id}/status` route.
+- `billing-console`: kotlinx-cli 0.3.6 CLI whose `invoice-update` command now shortcuts to the status transition.
+- `billing-desktop`: Swing UI with a dedicated status dialog that calls `InvoiceStatusChange` without resubmitting lines.
+- `billing-web`: Kotlin/JS SPA with a "Update status" button consuming the patch route.
+- `app`: Android client (Core KTX 1.15.0, Lifecycle 2.8.4, Activity 1.9.2, coroutines-android 1.9.0) exposing an `InvoiceStatus` spinner.
+
+#### Applications & commands
+- API: `./gradlew :billing-api:run` -> `http://localhost:8080` (Swagger, CRUD, snapshot, summary, status patch).
+- Web: `./gradlew :billing-web:browserDevelopmentRun` -> `http://localhost:8081` (CRUD + status button).
+- Console: `./gradlew :billing-console:run --args="invoice-update --id <ID> --status PAID"` plus the usual CRUD/detail commands.
+- Desktop: `./gradlew :billing-desktop:run` (tabs, invoice lines, quick status transitions).
+- Android: open `app/`, configure `http://10.0.2.2:8080`, use the `InvoiceStatus` spinner to mark invoices sent/paid.
+
+#### Kotlin 2.1 highlights
+- Kotlin 2.1.0, Gradle 8.10, AGP 8.7.2, Ktor 2.3.10, serialization 1.7.2, coroutines 1.9.0.
+- `BillingService.updateInvoiceStatus` + unit tests validating allowed/forbidden transitions.
+- Documentation refreshed (prerequisites, commands, validation recipe); builds require `JAVA_HOME` (Java 17).
+
 ## 2024-07-25 | kotlin-2.0
 
 ### Kotlin Billing Applications Suite

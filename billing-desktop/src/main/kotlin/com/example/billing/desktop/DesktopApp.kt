@@ -5,10 +5,13 @@ import com.example.billing.domain.BillingService
 import com.example.billing.domain.Client
 import com.example.billing.domain.InvoiceDetail
 import com.example.billing.domain.InvoiceStatus
+import com.example.billing.domain.InvoiceStatusChange
 import com.example.billing.domain.InvoiceWithClient
 import com.example.billing.domain.Product
-import com.example.billing.domain.valueOrThrow
 import com.example.billing.domain.issueInvoice
+import com.example.billing.domain.saveInvoiceOrThrow
+import com.example.billing.domain.updateInvoiceStatusOrThrow
+import com.example.billing.domain.valueOrThrow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -410,7 +413,7 @@ class BillingDesktopWindow(
 
     private fun updateInvoiceStatus(list: JList<String>) {
         val id = selectedIdOf(list) ?: run {
-            showInfo("Sélectionnez une facture.")
+            showInfo("Selectionnez une facture.")
             return
         }
         val invoice = invoicesCache[id]?.invoice ?: run {
@@ -429,9 +432,9 @@ class BillingDesktopWindow(
             add(statusCombo)
             add(JLabel("Devise"))
             add(currencyField)
-            add(JLabel("Émise le"))
+            add(JLabel("Emise le"))
             add(issuedField)
-            add(JLabel("Échéance"))
+            add(JLabel("Echeance"))
             add(dueField)
             add(JLabel("Notes"))
             add(notesField)
@@ -439,30 +442,49 @@ class BillingDesktopWindow(
         val result = JOptionPane.showConfirmDialog(
             frame,
             panel,
-            "Mettre à jour la facture",
+            "Mettre a jour la facture",
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.PLAIN_MESSAGE
         )
         if (result != JOptionPane.OK_OPTION) return
         scope.launch {
+            val newStatus = statusCombo.selectedItem as InvoiceStatus
+            val newCurrency = currencyField.text.trim().ifBlank { invoice.currency }
+            val newIssued = issuedField.text.trim().ifBlank { invoice.issuedOn }
+            val newDue = dueField.text.trim().ifBlank { invoice.dueOn }
+            val noteInput = notesField.text.trim()
+            val normalizedNote = noteInput.ifEmpty { null }
             withContext(Dispatchers.IO) {
-                service.saveInvoice(
-                    invoice.copy(
-                        status = statusCombo.selectedItem as InvoiceStatus,
-                        currency = currencyField.text.trim().ifBlank { invoice.currency },
-                        issuedOn = issuedField.text.trim().ifBlank { invoice.issuedOn },
-                        dueOn = dueField.text.trim().ifBlank { invoice.dueOn },
-                        notes = notesField.text.trim().ifBlank { null }
+                val onlyStatusChanged = newCurrency == invoice.currency &&
+                    newIssued == invoice.issuedOn &&
+                    newDue == invoice.dueOn
+                if (onlyStatusChanged) {
+                    val noteChange = if (noteInput == invoice.notes.orEmpty()) null else noteInput
+                    service.updateInvoiceStatusOrThrow(
+                        id,
+                        InvoiceStatusChange(
+                            status = newStatus,
+                            note = noteChange
+                        )
                     )
-                ).valueOrThrow("Facture invalide.")
+                } else {
+                    service.saveInvoiceOrThrow(
+                        invoice.copy(
+                            status = newStatus,
+                            currency = newCurrency,
+                            issuedOn = newIssued,
+                            dueOn = newDue,
+                            notes = normalizedNote
+                        )
+                    )
+                }
             }
             refreshInvoices()
             SwingUtilities.invokeLater {
-                showInfo("Facture $id mise à jour.")
+                showInfo("Facture $id mise a jour.")
             }
         }
     }
-
     private fun deleteInvoice(list: JList<String>) {
         val id = selectedIdOf(list) ?: run {
             showInfo("Sélectionnez une facture.")

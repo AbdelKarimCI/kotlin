@@ -1,14 +1,14 @@
 buildscript {
     ext {
-        kotlin_version = "2.0.0"
-        ktor_version = "2.3.7"
-        coroutines_version = "1.8.1"
-        serialization_version = "1.6.3"
-        datetime_version = "0.5.0"
+        kotlin_version = "2.1.0"
+        ktor_version = "2.3.10"
+        coroutines_version = "1.9.0"
+        serialization_version = "1.7.2"
+        datetime_version = "0.6.1"
         kotlinx_html_version = "0.11.0"
         kotlinx_cli_version = "0.3.6"
-        desugar_version = "2.0.4"
-        logback_version = "1.5.6"
+        desugar_version = "2.1.1"
+        logback_version = "1.5.9"
     }
 
     repositories {
@@ -17,7 +17,7 @@ buildscript {
     }
 
     dependencies {
-        classpath "com.android.tools.build:gradle:8.5.0"
+        classpath "com.android.tools.build:gradle:8.7.2"
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
         classpath "org.jetbrains.kotlin:kotlin-serialization:$kotlin_version"
     }
@@ -33,3 +33,27 @@ allprojects {
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
+
+subprojects {
+    plugins.withId("org.jetbrains.kotlin.jvm") {
+        extensions.configure(KotlinJvmProjectExtension) {
+            jvmToolchain(17)
+            compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_17)
+                freeCompilerArgs.add("-Xcontext-receivers")
+            }
+        }
+    }
+    plugins.withId("org.jetbrains.kotlin.android") {
+        extensions.configure(KotlinAndroidProjectExtension) {
+            jvmToolchain(17)
+            compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_17)
+                freeCompilerArgs.add("-Xcontext-receivers")
+            }
+        }
+    }
+}
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension

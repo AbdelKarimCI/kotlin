@@ -2,6 +2,36 @@
 
 يوثق هذا المستند محتوى ملف README لكل التزام في مستودع `kotlin` كما كان في تلك المراجعة.
 
+## 2024-11-30 | kotlin-2.1
+
+### مجموعة تطبيقات الفوترة بكوتلن
+تقوم هذه النسخة بترقية المكدس إلى Kotlin 2.1.0 و Gradle 8.10 و Android Gradle Plugin 8.7.2 مع آخر مكتبات نوفمبر 2024. كما تضيف انتقالًا مركزيًا لحالات الفواتير عبر `InvoiceStatusChange`، ومسارًا مخصصًا `PATCH /api/invoices/{id}/status`، بالإضافة إلى اختبارات انحدار حول تدفقات `BillingResult` المشتركة.
+
+#### المتطلبات
+- JDK 17 (المتغير `JAVA_HOME`)، وGradle 8.10 أو Android Studio Koala/Ladybug.
+- Android Studio Koala/Ladybug (إصدار AGP 8.7.2) مع SDK 34 وجهاز/محاكي يبدأ من API 21.
+- Node.js 20 أو أحدث لهدف Kotlin/JS، ومتصفح Chromium أو Firefox حديث لتطبيق الويب.
+
+#### هيكل المشروع
+- `billing-domain`: مكتبات serialization 1.7.2، coroutines 1.9.0، datetime 0.6.1، مع الكيان الجديد `InvoiceStatusChange` واختبارات كوتلن داعمة.
+- `billing-api`: خادم Ktor 2.3.10 يوفّر CRUD ولقطات snapshot والخلاصات summary والمسار الجديد `PATCH /api/invoices/{id}/status`.
+- `billing-console`: واجهة أوامر kotlinx-cli 0.3.6 حيث يقوم الأمر `invoice-update` بالتحويل مباشرة إلى تغيير الحالة.
+- `billing-desktop`: تطبيق Swing مع حوار مخصص لتعديل الحالة دون إعادة إرسال بنود الفاتورة.
+- `billing-web`: تطبيق SPA بـ Kotlin/JS مع زر «تحديث الحالة» الذي يستدعي مسار الـ PATCH.
+- `app`: تطبيق Android (Core KTX 1.15.0، Lifecycle 2.8.4، Activity 1.9.2، coroutines-android 1.9.0) يوفّر عنصر اختيار `InvoiceStatus`.
+
+#### التطبيقات والأوامر
+- API: تنفيذ `./gradlew :billing-api:run` ثم زيارة `http://localhost:8080` (Swagger، عمليات CRUD، snapshot، summary، وتحديث الحالة).
+- Web: تنفيذ `./gradlew :billing-web:browserDevelopmentRun` ثم زيارة `http://localhost:8081` (نماذج CRUD مع زر الحالة).
+- Console: `./gradlew :billing-console:run --args="invoice-update --id <ID> --status PAID"` إلى جانب أوامر CRUD والتفاصيل المعتادة.
+- Desktop: `./gradlew :billing-desktop:run` (ألسنة، بنود فواتير، تبديل سريع للحالة).
+- Android: فتح مجلد `app/`، إعداد `http://10.0.2.2:8080`، واستخدام عنصر `InvoiceStatus` لتعليم الفواتير كمُرسلة أو مدفوعة.
+
+#### أبرز ما في Kotlin 2.1
+- Kotlin 2.1.0، Gradle 8.10، AGP 8.7.2، Ktor 2.3.10، serialization 1.7.2، coroutines 1.9.0.
+- الدالة `BillingService.updateInvoiceStatus` مع اختبارات وحدية تتحقق من الانتقالات المسموح بها والمرفوضة.
+- تحديث الوثائق (المتطلبات، الأوامر، دليل التحقق) والتنبيه إلى ضرورة تهيئة `JAVA_HOME` (جافا 17).
+
 ## 2024-07-25 | kotlin-2.0
 
 ### مجموعة تطبيقات الفوترة في Kotlin

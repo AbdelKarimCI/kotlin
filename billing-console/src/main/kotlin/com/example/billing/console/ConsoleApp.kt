@@ -6,6 +6,7 @@ import com.example.billing.domain.Client
 import com.example.billing.domain.Invoice
 import com.example.billing.domain.InvoiceDetail
 import com.example.billing.domain.InvoiceStatus
+import com.example.billing.domain.InvoiceStatusChange
 import com.example.billing.domain.NewInvoiceLine
 import com.example.billing.domain.Product
 import com.example.billing.domain.issueInvoice
@@ -306,8 +307,19 @@ private class InvoiceUpdateCommand(
             current = invoiceWithClient.invoice
         }
         val base = current ?: return@runBlocking
+        val targetStatus = status
+        if (targetStatus != null && currency == null && issuedOn == null && dueOn == null) {
+            service.updateInvoiceStatus(id, InvoiceStatusChange(targetStatus, notes)).showCliOutcome(
+                notFoundMessage = "Facture $id introuvable.",
+                onSuccess = { saved ->
+                    val noteSuffix = saved.invoice.notes?.let { " (note: $it)" }.orEmpty()
+                    println("Facture ${saved.invoice.id} mise � jour: statut ${saved.invoice.status}$noteSuffix")
+                }
+            )
+            return@runBlocking
+        }
         val updated = base.copy(
-            status = status ?: base.status,
+            status = targetStatus ?: base.status,
             currency = currency ?: base.currency,
             issuedOn = issuedOn ?: base.issuedOn,
             dueOn = dueOn ?: base.dueOn,

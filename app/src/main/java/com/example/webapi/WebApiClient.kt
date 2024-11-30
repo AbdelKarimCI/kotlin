@@ -135,6 +135,14 @@ class WebApiClient(private val baseUrl: String, private val bearerToken: String?
         return requestObject(method, path, body)?.toInvoiceWithClient()
     }
 
+    fun updateInvoiceStatus(id: String, status: String, note: String?): InvoiceWithClientDto? {
+        val body = JSONObject().apply {
+            put("status", status)
+            note?.let { put("note", it) }
+        }
+        return requestObject("PATCH", "api/invoices/$id/status", body)?.toInvoiceWithClient()
+    }
+
     fun deleteInvoice(id: String) {
         requestRaw("DELETE", "api/invoices/$id", null)
     }
